@@ -5,6 +5,9 @@ PROJECT = File.join(ROOT, 'ios/App/App.xcodeproj')
 PBXPROJ = File.join(PROJECT, 'project.pbxproj')
 PACKAGE_JSON = File.join(ROOT, 'package.json')
 BUNDLE = 'com.smoothiescramble.app'
+ANDROID = File.join(ROOT, 'android')
+GRADLE = File.join(ANDROID, 'app/build.gradle')
+AAB = File.join(ANDROID, 'app/build/outputs/bundle/release/app-release.aab')
 
 def current_version
   JSON.parse(File.read(PACKAGE_JSON))['version']
@@ -18,8 +21,8 @@ def asc_key
   )
 end
 
-def build_web
-  sh("cd #{ROOT} && npm run build && env -u GEM_HOME -u GEM_PATH -u RUBYOPT -u RUBYLIB -u BUNDLE_GEMFILE npx cap sync ios")
+def build_web(platform = 'ios')
+  sh("cd #{ROOT} && npm run build && env -u GEM_HOME -u GEM_PATH -u RUBYOPT -u RUBYLIB -u BUNDLE_GEMFILE npx cap sync #{platform}")
 end
 
 # Signing with the key lets the build fetch its own certificate and profile, with no account signed in to Xcode.
@@ -75,7 +78,7 @@ def listing
   }
 end
 
-desc 'Set the version and add one to the build number. bump version:1.0.0'
+desc 'Set the version and add one to both build numbers. bump version:1.0.0'
 lane :bump do |options|
   version = options[:version] || UI.user_error!('Pass version:x.y.z')
 
@@ -87,7 +90,11 @@ lane :bump do |options|
            .gsub(/CURRENT_PROJECT_VERSION = \d+;/, "CURRENT_PROJECT_VERSION = #{build};")
   File.write(PBXPROJ, pbx)
 
-  UI.success("#{version}: build #{build}")
+  gradle = File.read(GRADLE)
+  code = gradle[/versionCode (\d+)/, 1].to_i + 1
+  File.write(GRADLE, gradle.sub(/versionCode \d+/, "versionCode #{code}").sub(/versionName "[^"]+"/, %(versionName "#{version}")))
+
+  UI.success("#{version}: iOS build #{build}, Android versionCode #{code}")
 end
 
 platform :ios do
@@ -127,5 +134,65 @@ platform :ios do
     build_web
     build_ios
     upload_to_testflight(ipa: lane_context[SharedValues::IPA_OUTPUT_PATH], skip_waiting_for_build_processing: true)
+  end
+end
+
+# Google Play. The key is a service account's, kept outside the repo; fastlane/.env says where (PLAY_JSON_KEY_PATH).
+# The app itself has to be made by hand in the Play Console once: the key cannot create one.
+def play
+  { package_name: BUNDLE, json_key: File.expand_path(ENV.fetch('PLAY_JSON_KEY_PATH')) }
+end
+
+# Signed with the upload key named in ~/.gradle/gradle.properties (SMOOTHIE_RELEASE_*).
+def build_android
+  build_web('android')
+  gradle(project_dir: ANDROID, task: 'bundle', build_type: 'Release')
+  # jarsigner answers 0 for an unsigned bundle too, so its words are what count.
+  signed = `jarsigner -verify "#{AAB}" 2>&1`.include?('jar verified')
+  UI.user_error!('The bundle is not signed: SMOOTHIE_RELEASE_* is missing from ~/.gradle/gradle.properties') unless signed
+end
+
+PLAY_LISTING = File.join(ROOT, 'fastlane/metadata/android')
+
+platform :android do
+  desc 'Build the signed bundle without uploading, to prove the app signs'
+  lane :build do
+    build_android
+  end
+
+  desc 'Build and upload to the internal testing track. A draft until the app is set up in the Play Console; status:completed after that'
+  lane :beta do |options|
+    build_android
+    upload_to_play_store(
+      **play,
+      aab: AAB,
+      track: 'internal',
+      release_status: options[:status] || 'draft',
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true
+    )
+  end
+
+  desc 'Send the words, icon, header and screenshots to the store listing. Nothing is built or released'
+  lane :listing do
+    upload_to_play_store(**play, metadata_path: PLAY_LISTING, skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true)
+  end
+
+  desc 'Build, upload to production and send for review. submit:false only checks that Google Play would take it'
+  lane :release do |options|
+    build_android
+    upload_to_play_store(
+      **play,
+      aab: AAB,
+      track: 'production',
+      release_status: 'completed',
+      validate_only: options[:submit].to_s == 'false',
+      metadata_path: PLAY_LISTING,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
   end
 end

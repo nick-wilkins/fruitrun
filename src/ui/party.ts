@@ -4,7 +4,7 @@ import { PARTY_SIZE } from '../core/nearby';
 import { isUnlocked } from '../core/progress';
 import { canStartGame, SEATS } from '../core/race';
 import { LEVELS } from '../data/levels';
-import { toldStore } from '../platform';
+import { ANDROID, toldStore } from '../platform';
 import type { App } from './app';
 import { carousel, cupCard, cupLineup, raceCard } from './cards';
 import { el } from './dom';
@@ -17,7 +17,7 @@ const WHY = {
   full: `That game is full: ${PARTY_SIZE} players is the most.`,
   racing: 'That game is in the middle of a race. Try again in a moment.',
   ended: 'The game has ended.',
-  error: 'Something went wrong finding friends. Check Wi-Fi is switched on and try again.',
+  error: ANDROID ? 'Something went wrong finding friends. Check everyone is on the same Wi-Fi and try again.' : 'Something went wrong finding friends. Check Wi-Fi is switched on and try again.',
 };
 
 /** The level and the cup the host last picked, kept while the game stays open. */
@@ -194,7 +194,8 @@ export function partyScreen(app: App): HTMLElement {
     // The system asks its own question the first time a game is started or looked for. Saying what it is for,
     // just before, gets a yes far more often, and a no can only be undone in Settings.
     const go = (then: () => void) => {
-      if (told) return then();
+      // Android asks nothing, so there is nothing to explain.
+      if (told || ANDROID) return then();
       const dialog = el('div.modal');
       const ok = button('OK', 'green.big', () => {
         told = true;
@@ -208,7 +209,7 @@ export function partyScreen(app: App): HTMLElement {
     const choice = (icon: string, label: string, color: string, then: () => void) => bigChoice(icon, label, color, () => go(then));
     card(
       el('h2', {}, '👫 Play together'),
-      party.why ? el('p.unlock-wait', {}, WHY[party.why]) : el('p', {}, 'Race friends who are close by, each on their own iPad or iPhone.'),
+      party.why ? el('p.unlock-wait', {}, WHY[party.why]) : el('p', {}, ANDROID ? 'Race friends on the same Wi-Fi, each on their own phone or tablet.' : 'Race friends who are close by, each on their own iPad or iPhone.'),
       el(
         'div.row.party-choices',
         {},
@@ -220,7 +221,7 @@ export function partyScreen(app: App): HTMLElement {
             }),
         choice('🔍', 'Join a game', 'blue', () => party.browse()),
       ),
-      el('p.unlock-note', {}, canStartGame() ? `Wi-Fi needs to be switched on. Up to ${PARTY_SIZE} can play.` : 'Joining a friend\'s game is free. Starting your own comes with the unlock.'),
+      el('p.unlock-note', {}, canStartGame() ? `${ANDROID ? 'Everyone needs to be on the same Wi-Fi' : 'Wi-Fi needs to be switched on'}. Up to ${PARTY_SIZE} can play.` : 'Joining a friend\'s game is free. Starting your own comes with the unlock.'),
       el('div.row', {}, button('Back', 'purple', () => app.show('map'))),
     );
   }

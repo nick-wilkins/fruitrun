@@ -3948,10 +3948,11 @@ input.name {
 
 /* Room a phone needs kept clear: its notch at one end, and the home bar along the bottom. */
 :root {
-  --sl: env(safe-area-inset-left, 0px);
-  --sr: env(safe-area-inset-right, 0px);
-  --st: env(safe-area-inset-top, 0px);
-  --sb: env(safe-area-inset-bottom, 0px);
+  /* The Android app is told its notch and corners through the first of each pair; everything else knows the second. */
+  --sl: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sr: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --st: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sb: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 
 /* A screen with a taller painting fills the device edge to edge: there is nothing behind it to fade into. */

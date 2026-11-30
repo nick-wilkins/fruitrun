@@ -4,10 +4,11 @@ import { levelById } from '../data/levels';
 import { rivalDrivers } from '../game/rivals';
 import { asset, el } from './dom';
 import { grownUpGate } from './gate';
+import { ANDROID } from '../platform';
 import { STALL, tallStage } from './screen';
 
 /** What to tell a grown-up after asking the store what the account owns: yes, no, or no answer. */
-export const restoreNote = (owned: boolean | null) => (owned ? 'Races, cups and playing together are unlocked.' : owned === null ? 'The store could not be reached. Please try again.' : 'No purchase was found for this Apple account.');
+export const restoreNote = (owned: boolean | null) => (owned ? 'Races, cups and playing together are unlocked.' : owned === null ? 'The store could not be reached. Please try again.' : `No purchase was found for this ${ANDROID ? 'Google' : 'Apple'} account.`);
 
 /** What the unlock screen is headed with, by which locked thing was asked for. */
 const HEADING: Record<Wanted, string> = { race: '🔒 Races are locked', cups: '🔒 Cups are locked', party: '🔒 Starting a game is locked' };
@@ -122,7 +123,7 @@ export function unlockScreen(app: App): HTMLElement {
         el('p.unlock-lead', {}, 'One unlock opens all the racing, to keep:'),
         el('ul.unlock-list', {}, el('li', {}, '🔵 Race Berry, Mango and Plum on every level'), el('li', {}, '🌶️ Four speeds, up to red-hot Chilli'), el('li', {}, '🏆 Win shiny trophies in the cups'), el('li', {}, '👫 Start games with friends nearby')),
         cost,
-        app.shop.pending ? el('p.unlock-wait', {}, '⏳ Waiting for a grown-up to say yes. Races will open by themselves!') : el('p.unlock-note', {}, FREE[wanted]),
+        app.shop.pending ? el('p.unlock-wait', {}, ANDROID ? '⏳ Waiting for the payment to go through. Races will open by themselves!' : '⏳ Waiting for a grown-up to say yes. Races will open by themselves!') : el('p.unlock-note', {}, FREE[wanted]),
       ),
       el(
         'div.row',

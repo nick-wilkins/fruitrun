@@ -6,6 +6,9 @@ import { SAVE_KEY, type SaveStore } from './core/progress';
 import type { Nearby, NearbyEvent } from './core/nearby';
 import type { Outcome } from './core/shop';
 
+/** The Android app, which buys through Google Play and finds friends over shared Wi-Fi rather than Apple's ways. */
+export const ANDROID = Capacitor.getPlatform() === 'android';
+
 /**
  * The save lives in the app's own settings store. A web view's storage can be cleared by the device when it runs
  * short of space; this cannot.

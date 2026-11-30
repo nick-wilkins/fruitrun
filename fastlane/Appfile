@@ -1,2 +1,3 @@
-# Must match appId in capacitor.config.ts and PRODUCT_BUNDLE_IDENTIFIER in ios/App/App.xcodeproj.
+# Must match appId in capacitor.config.ts, PRODUCT_BUNDLE_IDENTIFIER in ios/App/App.xcodeproj and applicationId in android/app/build.gradle.
 app_identifier('com.smoothiescramble.app')
+package_name('com.smoothiescramble.app')

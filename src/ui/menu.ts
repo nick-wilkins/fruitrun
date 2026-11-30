@@ -7,6 +7,7 @@ import { grownUpGate } from './gate';
 import { pipSvg } from './pip';
 import { tallStage } from './screen';
 import { restoreNote } from './unlock';
+import { ANDROID } from '../platform';
 
 export function menuScreen(app: App): HTMLElement {
   // The first screen's taller painting, and where the old picture sits in it.
@@ -154,7 +155,7 @@ export function menuScreen(app: App): HTMLElement {
       {},
       title,
       el('p', {}, 'Smoothie Scramble has no adverts, no accounts and no tracking. We collect nothing: progress stays on this device.'),
-      el('p', {}, 'Playing together connects straight to iPads and iPhones close by, without the internet. While a game is open, those devices can see the player name.'),
+      el('p', {}, `Playing together connects straight to ${ANDROID ? 'phones and tablets on the same Wi-Fi' : 'iPads and iPhones close by'}, without the internet. While a game is open, those devices can see the player name.`),
       note,
       el('div.row', {}, back, page('Privacy', PRIVACY_PAGE), page('Help', HELP_PAGE), restore),
     );

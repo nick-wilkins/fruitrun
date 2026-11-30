@@ -14,7 +14,8 @@
     "start": "node server.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "ios": "npm run build && cap sync ios"
+    "ios": "npm run build && cap sync ios",
+    "android": "npm run build && cap sync android"
   },
   "type": "module",
   "devDependencies": {
@@ -26,6 +27,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/ios": "^8.6.2",
