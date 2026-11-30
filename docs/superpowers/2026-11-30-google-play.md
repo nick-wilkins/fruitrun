@@ -97,28 +97,26 @@ Run 2026-11-30.
   after it is one line of wording.
 - Not checked on a device: that a lost friend is in fact noticed in about five seconds.
 
+## Sent for review, 2026-11-30
+
+Done with Nick, one step at a time.
+
+- PASS the app made in the Play Console; the key could see it without any change to its access.
+- PASS `fastlane android beta`: 1.0.0 (1) on the internal track as a draft. The lane first offered a leftover debug
+  build beside the bundle; it now skips those.
+- PASS `races_unlock` made and active, purchase option `buy`. Play adds VAT to the price typed in, so £2.49 before
+  tax gives £2.99 in the UK.
+- PASS `fastlane android listing`. Play made US English the default language, so `en-US` is a link to `en-GB` and
+  both are sent. The lane names the internal release it travels with, which Play's tool requires.
+- PASS app content forms, category and contact details, all countries, filled in by Nick.
+- PASS `fastlane android release status:draft`: the same build on production as a draft (an app never published
+  takes only drafts), then Nick pressed Send for review. `release` now promotes the internal build, so a later
+  version is `bump`, `android beta status:completed`, then `android release`.
+- Nick chose to skip the licence tester purchase and the two-device game. Both are still NOT RUN.
+
 ## For Nick
 
-1. **Back up the upload key**: `~/.secrets/smoothiescramble-upload.jks` and the four `SMOOTHIE_RELEASE_*` lines in
-   `~/.gradle/gradle.properties`. They exist only on this Mac.
-2. **Play Console, create the app**: name Smoothie Scramble, default language English (United Kingdom), Game, Free.
-   Package `com.smoothiescramble.app` is set by the first upload. Under Users and permissions give the service
-   account access to the new app if it does not have all apps.
-3. **`fastlane android beta`**: builds and uploads to internal testing as a draft. Accept Play App Signing when
-   asked. (The very first bundle of a new app may have to be dragged into the console by hand:
-   `android/app/build/outputs/bundle/release/app-release.aab` after `fastlane android build`.)
-4. **Create the product** (Monetise, Products, One-time products): ID `races_unlock`, name and description as in
-   App Store Connect, £2.99, active. It cannot be made until a build with billing has been uploaded.
-5. **`fastlane android listing`**: sends the words, icon, feature graphic and screenshots. Look at the five phone
-   screenshots first (`fastlane/metadata/android/en-GB/images/phoneScreenshots/`): they are new.
-6. **App content forms**, console only: privacy policy `https://smoothiescramble.com/privacy/`; ads: none; data
-   safety: nothing collected or shared; target audience 6 to 8, which brings the Families policy forms; content
-   rating questionnaire; app access: all open, no sign-in.
-7. **Testers**: add yourself as a licence tester (Settings, Licence testing) to buy without paying, then try the
-   purchase, restore and a game between two devices from the internal track.
-8. **`fastlane android release`** when happy (`submit:false` first to have Google check it). A new personal
-   developer account must run a closed test with 12 testers for 14 days before production; an organisation
-   account need not.
-9. **Website**: the privacy page says "iPad or iPhone" and asks about a local network permission, About says "on
-   iPhone and iPad", and the footer names only Apple. Worth a pass, and a Google Play badge, before Android is
-   on sale.
+1. **It goes on sale by itself when approved**, unless Managed publishing is switched on under Publishing overview.
+2. **Website**: the privacy page says "iPad or iPhone" and asks about a local network permission, About says "on
+   iPhone and iPad", and the footer names only Apple. Worth a pass, and a Google Play badge.
+3. **Once it is live**: buy the unlock on a real device, restore it, and play a game between two devices.
