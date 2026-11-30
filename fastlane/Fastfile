@@ -166,6 +166,8 @@ platform :android do
     upload_to_play_store(
       **play,
       aab: AAB,
+      # A debug build left by Android Studio or the emulator would otherwise be offered as well.
+      skip_upload_apk: true,
       track: 'internal',
       release_status: options[:status] || 'draft',
       skip_upload_metadata: true,
@@ -186,6 +188,7 @@ platform :android do
     upload_to_play_store(
       **play,
       aab: AAB,
+      skip_upload_apk: true,
       track: 'production',
       release_status: 'completed',
       validate_only: options[:submit].to_s == 'false',
