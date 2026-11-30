@@ -191,20 +191,22 @@ platform :android do
     )
   end
 
-  desc 'Build, upload to production and send for review. submit:false only checks that Google Play would take it'
+  desc 'Send the newest build on the internal track (put there by beta) to production and for review. submit:false only checks that Google Play would take it; status:draft for the very first release'
   lane :release do |options|
-    build_android
     upload_to_play_store(
       **play,
-      aab: AAB,
-      skip_upload_apk: true,
-      track: 'production',
-      release_status: 'completed',
+      track: 'internal',
+      track_promote_to: 'production',
+      # An app that has never been published only takes drafts: status:draft, then Send for review in the console.
+      track_promote_release_status: options[:status] || 'completed',
+      version_code: File.read(GRADLE)[/versionCode (\d+)/, 1].to_i,
       validate_only: options[:submit].to_s == 'false',
-      metadata_path: PLAY_LISTING,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
       skip_upload_metadata: true,
       skip_upload_images: true,
-      skip_upload_screenshots: true
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true
     )
   end
 end
