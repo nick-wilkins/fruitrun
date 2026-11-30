@@ -178,8 +178,17 @@ platform :android do
   end
 
   desc 'Send the words, icon, header and screenshots to the store listing. Nothing is built or released'
-  lane :listing do
-    upload_to_play_store(**play, metadata_path: PLAY_LISTING, skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true)
+  lane :listing do |options|
+    # Google Play's tool will only send a listing alongside a release it can find: the newest build, on the track it is on.
+    upload_to_play_store(
+      **play,
+      metadata_path: PLAY_LISTING,
+      track: options[:track] || 'internal',
+      version_code: File.read(GRADLE)[/versionCode (\d+)/, 1].to_i,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true
+    )
   end
 
   desc 'Build, upload to production and send for review. submit:false only checks that Google Play would take it'
