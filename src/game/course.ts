@@ -106,6 +106,8 @@ export const HOLE_HALF = 1.15;
 /** The opening cut in the road: half its width, and the striped road left round it inside the hole's length. */
 export const HOLE_CUT = 1.2;
 export const HOLE_RIM = 0.5;
+/** Holes in a row closer than this between their openings are one wide opening, with no road left between. */
+export const HOLE_JOIN = 1.5;
 
 /** Air two unrelated bits of track must leave between their edges. At the normal width that is 12 between centres. */
 const MARGIN = 2;

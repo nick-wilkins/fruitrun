@@ -36,7 +36,7 @@ import {
   type Texture,
 } from 'three';
 import { ingredient } from '../data/ingredients';
-import { HOLE_CUT, HOLE_LEN, HOLE_RIM, type Course, type CourseObj, type Lane } from './course';
+import { HOLE_CUT, HOLE_JOIN, HOLE_LEN, HOLE_RIM, type Course, type CourseObj, type Lane } from './course';
 import { seeded } from './random';
 import {
   bannerTexture,
@@ -47,6 +47,7 @@ import {
   forkSignTexture,
   gooTexture,
   holeTexture,
+  slabTexture,
   groundTexture,
   padTexture,
   roadTexture,
@@ -310,26 +311,50 @@ function solidRuns(course: Course, index: number): [number, number][] {
   return runs;
 }
 
-/** The rows of holes on a lane: where along the road the openings are, and their middles across it. */
-function holeRows(course: Course, index: number): { s0: number; s1: number; xs: number[] }[] {
-  const rows = new Map<number, { s0: number; s1: number; xs: number[] }>();
+/** How a picture lying flat on the road is drawn: over it, never fighting it for depth. */
+const DECAL = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+
+/** How deep the road's slab is where holes go through it. */
+const SLAB = 2.6;
+
+/**
+ * The rows of holes on a lane: where along the road the openings are, and where across it. Holes side by side make
+ * one wide opening rather than leave a sliver of road between them.
+ */
+function holeRows(course: Course, index: number): { s0: number; s1: number; spans: [number, number][] }[] {
+  const rows = new Map<number, { s0: number; s1: number; spans: [number, number][] }>();
   for (const o of course.objects) {
     if (o.kind !== 'hole' || o.lane !== index) continue;
     const half = (o.len ?? HOLE_LEN) / 2 - HOLE_RIM;
-    const row = rows.get(o.s) ?? { s0: o.s - half, s1: o.s + half, xs: [] };
-    row.xs.push(o.x);
+    const row = rows.get(o.s) ?? { s0: o.s - half, s1: o.s + half, spans: [] };
+    row.spans.push([o.x - HOLE_CUT, o.x + HOLE_CUT]);
     rows.set(o.s, row);
+  }
+  for (const row of rows.values()) {
+    row.spans.sort((a, b) => a[0] - b[0]);
+    row.spans = row.spans.reduce<[number, number][]>((merged, span) => {
+      const last = merged[merged.length - 1];
+      if (last && span[0] - last[1] < HOLE_JOIN) last[1] = Math.max(last[1], span[1]);
+      else merged.push([...span]);
+      return merged;
+    }, []);
   }
   return [...rows.values()].sort((a, b) => a.s0 - b.s0);
 }
 
-/** A flat wall standing across the road at `s`, from `x0` to `x1`, reaching from the surface down to `depth`. */
-function acrossWall(track: Track, s: number, x0: number, x1: number, depth: number): BufferGeometry {
+/**
+ * A flat wall standing across the road at `s`, its outline given as [across, up] points, textured like the side
+ * walls: the left of the picture at the road's surface, the right at the bottom of the slab.
+ */
+function acrossWall(track: Track, s: number, outline: [number, number][]): BufferGeometry {
   const f = track.at(s, makeFrame());
-  const corner = (x: number, y: number) => new Vector3().copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, y).toArray();
+  const points = outline.flatMap(([x, y]) => new Vector3().copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, y).toArray());
   const wall = new BufferGeometry();
-  wall.setAttribute('position', new Float32BufferAttribute([...corner(x0, 0), ...corner(x1, 0), ...corner(x1, depth), ...corner(x0, depth)], 3));
-  wall.setIndex([0, 1, 2, 0, 2, 3]);
+  wall.setAttribute('position', new Float32BufferAttribute(points, 3));
+  wall.setAttribute('uv', new Float32BufferAttribute(outline.flatMap(([x, y]) => [-y / SLAB, x * 0.1]), 2));
+  const index: number[] = [];
+  for (let i = 1; i < outline.length - 1; i++) index.push(0, i, i + 1);
+  wall.setIndex(index);
   wall.computeVertexNormals();
   return wall;
 }
@@ -573,7 +598,12 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
   // Kerbs keep glowing at midnight so the edges of the road can always be seen.
   const kerbMaterial = trackMaterial(stripeTexture(theme.kerbA, theme.kerbB), Math.max(theme.glow, 0.5));
   const underMaterial = new MeshLambertMaterial({ color: theme.under, emissive: theme.under, emissiveIntensity: theme.glow * 0.9 });
-  const pitMaterial = new MeshLambertMaterial({ color: mix(theme.under, '#000000', 0.55), side: DoubleSide });
+  // The slab round a hole carries some light of its own, so its cut faces read the same from any side.
+  // It is the same stuff as the road, a deck thick enough to see.
+  const slab = mix(theme.road, theme.under, 0.45);
+  const pitMaterial = new MeshLambertMaterial({ color: mix(slab, '#000000', 0.25), emissive: mix(slab, '#000000', 0.25), emissiveIntensity: 0.35, side: DoubleSide });
+  const slabMap = slabTexture(theme.road, slab);
+  const slabMaterial = new MeshLambertMaterial({ map: slabMap, emissive: '#ffffff', emissiveMap: slabMap, emissiveIntensity: 0.45, side: DoubleSide });
   course.lanes.forEach((lane, index) => {
     const track = lane.track;
     const half = track.half;
@@ -589,19 +619,19 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
         scene.add(new Mesh(extrude(track, [[-half, dip, -1], [half, dip, 1]], { s0, s1, vScale: 0.1 }), material));
         return;
       }
-      // Strips of road between the openings, each wearing its own part of the road's face, with the road's
-      // thickness kept underneath.
+      // Strips of road between the openings, each wearing its own part of the road's face, on a solid slab.
       const strip = (a: number, b: number) => {
         const [ta, tb] = [a === -half ? -1 : 0, b === half ? 1 : 0];
         scene.add(new Mesh(extrude(track, [[a, dip, ta], [b, dip, tb]], { s0, s1, vScale: 0.1, uAcross: true }), material));
-        // Its underside runs down from the kerb's foot at an edge of the road, as the road's does elsewhere.
-        const under: [number, number, number][] = [[a === -half ? -half - 0.9 : a, a === -half ? -0.6 : -1.6, ta], [b === half ? half + 0.9 : b, b === half ? -0.6 : -1.6, tb]];
-        scene.add(new Mesh(extrude(track, under, { s0, s1 }), pitMaterial));
+        // The slab's bottom, and its outer face below the kerb at an edge of the road.
+        scene.add(new Mesh(extrude(track, [[a === -half ? -half - 0.9 : a, -SLAB, ta], [b === half ? half + 0.9 : b, -SLAB, tb]], { s0, s1 }), pitMaterial));
+        if (a === -half) scene.add(new Mesh(extrude(track, [[-half - 0.9, -0.6, -1], [-half - 0.9, -SLAB, -1]], { s0, s1, vScale: 0.1 }), slabMaterial));
+        if (b === half) scene.add(new Mesh(extrude(track, [[half + 0.9, -0.6, 1], [half + 0.9, -SLAB, 1]], { s0, s1, vScale: 0.1 }), slabMaterial));
       };
       let from = -half;
-      for (const x of [...row.xs].sort((a, b) => a - b)) {
-        if (x - HOLE_CUT > from) strip(from, x - HOLE_CUT);
-        from = x + HOLE_CUT;
+      for (const [x0, x1] of row.spans) {
+        if (x0 > from) strip(from, x0);
+        from = x1;
       }
       if (from < half) strip(from, half);
     };
@@ -612,11 +642,26 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
       const cuts = [...new Set([s0, ...(lane.from ? [] : marks).filter((m) => m > s0 && m < s1), ...rowCuts.filter((c) => c > s0 && c < s1), s1])].sort((a, b) => a - b);
       for (let i = 0; i < cuts.length - 1; i++) lay(cuts[i], cuts[i + 1], tinted((cuts[i] + cuts[i + 1]) / 2));
     }
-    // Each opening is lined down through the thickness of the road, and open to the drop below.
+    // Each opening goes down through the whole slab, its cut faces showing the road's layers, open to the drop
+    // below. The slab is closed off across its full width at both ends of the row.
     for (const row of rows) {
-      for (const x of row.xs) {
-        for (const side of [-1, 1]) scene.add(new Mesh(extrude(track, [[x + side * HOLE_CUT, 0], [x + side * HOLE_CUT, -1.6]], { s0: row.s0, s1: row.s1 }), pitMaterial));
-        for (const s of [row.s0, row.s1]) scene.add(new Mesh(acrossWall(track, s, x - HOLE_CUT, x + HOLE_CUT, -1.6), pitMaterial));
+      for (const [x0, x1] of row.spans) {
+        for (const x of [x0, x1]) scene.add(new Mesh(extrude(track, [[x, 0], [x, -SLAB]], { s0: row.s0, s1: row.s1, vScale: 0.1 }), slabMaterial));
+        // Hazard stripes on the road all round the opening.
+        const wide = x1 - x0 + HOLE_RIM * 2;
+        const long = row.s1 - row.s0 + HOLE_RIM * 2;
+        const rim = new Mesh(new PlaneGeometry(wide, long), new MeshBasicMaterial({ map: holeTexture(HOLE_RIM / wide, HOLE_RIM / long), ...DECAL }));
+        place(rim, lying(track, (row.s0 + row.s1) / 2, (x0 + x1) / 2, 0.05));
+        scene.add(rim);
+      }
+      const edge = half + 0.9;
+      for (const s of [row.s0, row.s1]) {
+        // The face of the slab across the road, below the kerbs, with the openings cut out of it.
+        let from = -edge;
+        for (const [x0, x1] of [...row.spans, [edge, edge] as [number, number]]) {
+          if (x0 > from) scene.add(new Mesh(acrossWall(track, s, [[from, from === -edge ? -0.6 : 0], [x0, x0 === edge ? -0.6 : 0], [x0, -SLAB], [from, -SLAB]]), slabMaterial));
+          from = x1;
+        }
       }
     }
     const leftKerbs = clip(kerbRuns(course.lanes, index, -1), solid);
@@ -806,14 +851,11 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
 
   // Course objects.
   const count = (kind: CourseObj['kind']) => Math.max(1, course.objects.filter((o) => o.kind === kind).length);
-  const decal = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const decal = DECAL;
   const pads = new InstancedMesh(new PlaneGeometry(3.4, 6), new MeshBasicMaterial({ map: padMap, ...decal }), count('pad'));
   // Turbo pads share the scrolling chevrons, bigger and tinted hot.
   const turbos = new InstancedMesh(new PlaneGeometry(5.4, 10), new MeshBasicMaterial({ map: padMap, color: '#ff5a2a', ...decal }), count('turbo'));
   const goo = new InstancedMesh(new PlaneGeometry(3.7, 8), new MeshBasicMaterial({ map: gooTexture(theme.goo), ...decal }), count('goo'));
-  // Hazard stripes on the road round each opening.
-  const rimWide = (HOLE_CUT + HOLE_RIM) * 2;
-  const holes = new InstancedMesh(new PlaneGeometry(rimWide, HOLE_LEN), new MeshBasicMaterial({ map: holeTexture(HOLE_RIM / rimWide, HOLE_RIM / HOLE_LEN), ...decal }), count('hole'));
   const crates = new InstancedMesh(new BoxGeometry(2.3, 2.1, 2.1), new MeshLambertMaterial({ map: crateTexture() }), count('crate'));
   const pinMap = bumperTexture('#ff3d3d', '#ffffff');
   pinMap.repeat.set(1, 0.6);
@@ -841,7 +883,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
 
   const instance: number[] = [];
   const pickups = new Map<number, PickupVisual>();
-  const used = { pad: 0, turbo: 0, goo: 0, hole: 0, crate: 0, pin: 0, slider: 0, spinner: 0, pendulum: 0, ring: 0 };
+  const used = { pad: 0, turbo: 0, goo: 0, crate: 0, pin: 0, slider: 0, spinner: 0, pendulum: 0, ring: 0 };
   const stretch = new Matrix4();
   course.objects.forEach((o, i) => {
     const on = lanes[o.lane].track;
@@ -855,9 +897,6 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
         break;
       case 'goo':
         goo.setMatrixAt(used.goo++, lying(on, o.s, o.x, 0.045).multiply(stretch.makeScale(1, (o.len ?? 8) / 8, 1)));
-        break;
-      case 'hole':
-        holes.setMatrixAt(used.hole++, lying(on, o.s, o.x, 0.05).multiply(stretch.makeScale(1, (o.len ?? HOLE_LEN) / HOLE_LEN, 1)));
         break;
       case 'crate':
         instance[i] = used.crate;
@@ -929,7 +968,6 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   pads.count = used.pad;
   turbos.count = used.turbo;
   goo.count = used.goo;
-  holes.count = used.hole;
   crates.count = used.crate;
   pins.count = used.pin;
   sliders.count = used.slider;
@@ -938,7 +976,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   rings.count = used.ring;
   // Moving things can stray outside the bounds they were first given.
   for (const mesh of [crates, pins, sliders, spinners, balls, rods]) mesh.frustumCulled = false;
-  scene.add(pads, turbos, goo, holes, crates, pins, sliders, spinners, hubs, balls, rods, rings);
+  scene.add(pads, turbos, goo, crates, pins, sliders, spinners, hubs, balls, rods, rings);
 
   const dispose = () => {
     const shared = new Set(iconCache.values());

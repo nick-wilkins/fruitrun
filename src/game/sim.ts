@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Feats } from '../core/progress';
 import type { Level } from '../data/levels';
-import { GRIP, HOLE_LEN, HOLE_HALF, HOLE_RIM, LEVEL_FRUIT, type Course, type CourseObj } from './course';
+import { GRIP, HOLE_CUT, HOLE_JOIN, HOLE_LEN, HOLE_HALF, HOLE_RIM, LEVEL_FRUIT, type Course, type CourseObj } from './course';
 import { seeded } from './random';
 import { makeFrame, type Frame } from './track';
 
@@ -475,6 +475,14 @@ export class Sim {
   /** Is the ball over a stretch with no road? */
   overGap(): boolean {
     return this.course.gaps.some((g) => g.lane === this.lane && this.s > g.s0 && this.s < g.s1);
+  }
+
+  /**
+   * Is the ball over the gap between this hole and one beside it in the same row? Holes that close together are
+   * one wide opening, with no road between them.
+   */
+  private betweenHoles(o: CourseObj): boolean {
+    return this.course.objects.some((p) => p !== o && p.kind === 'hole' && p.lane === o.lane && p.s === o.s && Math.abs(p.x - o.x) < HOLE_CUT * 2 + HOLE_JOIN && this.x > Math.min(o.x, p.x) && this.x < Math.max(o.x, p.x));
   }
 
   /**
@@ -1277,7 +1285,7 @@ export class Sim {
         }
         break;
       case 'hole':
-        if (this.canFall && Math.abs(ds) < (o.len ?? HOLE_LEN) / 2 - HOLE_RIM && dx < HOLE_HALF && this.h === 0 && this.vh <= 0) {
+        if (this.canFall && Math.abs(ds) < (o.len ?? HOLE_LEN) / 2 - HOLE_RIM && this.h === 0 && this.vh <= 0 && (dx < HOLE_HALF || this.betweenHoles(o))) {
           this.fallen = true;
           this.fallS = o.s;
           this.fallX = o.x;

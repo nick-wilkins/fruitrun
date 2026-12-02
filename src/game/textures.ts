@@ -130,6 +130,25 @@ export function holeTexture(across: number, along: number): Texture {
   return finish(el, false);
 }
 
+/**
+ * The cut face of the road where a hole goes through it, from the surface (left of the picture) down to the
+ * bottom of the slab (right): a band of road, a dark seam, then the body of the slab in layers.
+ */
+export function slabTexture(road: string, under: string): Texture {
+  const [el, g] = canvas(256, 8);
+  const band = (from: number, to: number, color: string) => {
+    g.fillStyle = color;
+    g.fillRect(from * 256, 0, (to - from) * 256, 8);
+  };
+  band(0, 0.12, shade(road, -0.08));
+  band(0.12, 0.17, shade(under, -0.55));
+  band(0.17, 0.5, under);
+  band(0.5, 0.53, shade(under, -0.25));
+  band(0.53, 0.88, shade(under, -0.12));
+  band(0.88, 1, shade(under, -0.45));
+  return finish(el);
+}
+
 /** Arrows for the sign at a fork. */
 export function forkSignTexture(): Texture {
   const [el, g] = canvas(256, 128);

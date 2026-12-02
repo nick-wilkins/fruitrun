@@ -311,6 +311,22 @@ describe('holes in the road', () => {
     expect(rival.s).toBeGreaterThan(hole.s + 6);
   });
 
+  it('drop a ball rolling between two holes side by side: they are one opening', () => {
+    const level = village.find((each) => {
+      const holes = courseFor(each).objects.filter((o) => o.kind === 'hole');
+      return holes.some((o) => holes.some((p) => p !== o && p.s === o.s));
+    })!;
+    const holes = courseFor(level).objects.filter((o) => o.kind === 'hole' && o.lane === 0);
+    const [a, b] = holes.filter((o) => holes.some((p) => p !== o && p.s === o.s)).slice(0, 2);
+    const sim = new Sim(courseFor(level), level, () => {}, () => 0);
+    sim.canFall = true;
+    sim.skipCountdown();
+    sim.s = a.s - 6;
+    sim.x = sim.steer = (a.x + b.x) / 2;
+    for (let i = 0; i < 120 && !sim.fallen; i++) sim.step(1 / 120);
+    expect(sim.fallen).toBe(true);
+  });
+
   it('leave a fallen ball out of bumping into others', () => {
     const level = village[0];
     const course = courseFor(level);
