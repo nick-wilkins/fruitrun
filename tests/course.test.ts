@@ -256,9 +256,9 @@ describe('holes in the road', () => {
     sim.steer = hole.x;
     for (let i = 0; i < 120 && !sim.fallen; i++) sim.step(1 / 120);
     expect(sim.fallen).toBe(true);
-    const at = sim.s;
     for (let i = 0; i < 60; i++) sim.step(1 / 120);
-    expect(sim.s).toBe(at);
+    // It carries on over the opening as it drops, and no further.
+    expect(Math.abs(sim.s - hole.s)).toBeLessThan((hole.len ?? 9) / 2);
     expect(sim.drop).toBeGreaterThan(0);
     sim.recover();
     expect(sim.fallen).toBe(false);

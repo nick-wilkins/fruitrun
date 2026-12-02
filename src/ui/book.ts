@@ -211,7 +211,7 @@ function records(app: App): HTMLElement {
         {},
         // Legendary is only counted once some of it has been opened.
         ...DIFFICULTIES.filter(({ id }) => id !== 'legendary' || played.some((l) => legendaryOpen(save.levels[l.id]))).map(({ id, name }) => el('div.stat', {}, el('b', {}, `${won(id)}`), el('span', {}, `${name} races won of ${LEVELS.length}`))),
-        el('div.stat', {}, el('b', {}, `${played.filter((l) => swept(save.levels[l.id])).length} 🏆`), el('span', {}, 'won at every difficulty')),
+        el('div.stat', {}, el('b', {}, `${played.filter((l) => swept(save.levels[l.id])).length} 🏅`), el('span', {}, 'won at every difficulty')),
       ),
     );
   }

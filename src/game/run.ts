@@ -104,8 +104,9 @@ export interface RunHooks {
   fell?(): boolean;
 }
 
-/** How long a fallen ball drops out of sight before the level starts again or it is put back. */
-const FALL_TIME = 1.1;
+/** How long a fallen ball drops before the level starts again or it is put back, and how much of that is the fade to black. */
+const FALL_TIME = 1.7;
+const FADE_TIME = 0.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -562,12 +563,17 @@ export class Run {
       }
       this.owed -= TICK;
     }
-    if (this.fallT !== null && (this.fallT += dt) > FALL_TIME) {
-      this.fallT = null;
-      if (!this.hooks.fell?.()) {
-        this.sim.recover();
-        // A finger still down steers on from the ball's new place, not back to the hole.
-        if (this.swipe) this.swipe = { target: this.sim.x, across: this.pointerAcross ?? this.swipe.across, shift: this.sim.shift };
+    if (this.fallT !== null) {
+      this.fallT += dt;
+      if (this.fallT > FALL_TIME - FADE_TIME && !this.canvas.style.filter) this.fade(true);
+      if (this.fallT > FALL_TIME) {
+        this.fallT = null;
+        if (!this.hooks.fell?.()) {
+          this.sim.recover();
+          // A finger still down steers on from the ball's new place, not back to the hole.
+          if (this.swipe) this.swipe = { target: this.sim.x, across: this.pointerAcross ?? this.swipe.across, shift: this.sim.shift };
+          this.fade(false);
+        }
       }
     }
     this.animate(dt);
@@ -947,6 +953,17 @@ export class Run {
       this.camPos.lerp(this.v1, ease);
       this.camLook.lerp(this.v2, ease);
     }
+    if (sim.fallen) {
+      // Swing up over the hole and look straight down it, then follow the ball down through the opening.
+      const k = clamp((this.fallT ?? 0) / 0.35, 0, 1);
+      const ease = k * k * (3 - 2 * k);
+      const at = sim.frameAt(sim.s, this.f);
+      this.v2.copy(at.p).addScaledVector(at.r, sim.x).addScaledVector(at.u, BALL_RADIUS - sim.drop);
+      this.v1.copy(at.p).addScaledVector(at.r, sim.x).addScaledVector(at.t, -1.4).addScaledVector(at.u, 6 - sim.drop * 0.8);
+      this.camPos.lerp(this.v1, ease);
+      this.camLook.lerp(this.v2, ease);
+      this.camUp.lerp(at.t, ease).normalize();
+    }
     if (this.shake > 0) {
       this.camPos.x += (Math.random() - 0.5) * this.shake;
       this.camPos.y += (Math.random() - 0.5) * this.shake;
@@ -1083,8 +1100,15 @@ export class Run {
     this.renderer.render(this.world.scene, this.camera);
   }
 
+  /** Fade the course out to black, or back in. */
+  private fade(out: boolean): void {
+    this.canvas.style.transition = `filter ${FADE_TIME}s ease-in`;
+    this.canvas.style.filter = out ? 'brightness(0)' : '';
+  }
+
   dispose(): void {
     this.disposed = true;
+    this.canvas.style.transition = this.canvas.style.filter = '';
     cancelAnimationFrame(this.raf);
     this.canvas.removeEventListener('pointerdown', this.onPointer);
     this.canvas.removeEventListener('pointermove', this.onPointer);

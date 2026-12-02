@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Feats } from '../core/progress';
 import type { Level } from '../data/levels';
-import { GRIP, HOLE_LEN, HOLE_HALF, LEVEL_FRUIT, type Course, type CourseObj } from './course';
+import { GRIP, HOLE_LEN, HOLE_HALF, HOLE_RIM, LEVEL_FRUIT, type Course, type CourseObj } from './course';
 import { seeded } from './random';
 import { makeFrame, type Frame } from './track';
 
@@ -150,6 +150,9 @@ export class Sim {
   /** How far below the road a fallen ball has dropped. */
   drop = 0;
   private dropV = 0;
+  /** The middle of the hole a fallen ball went into: it carries on over the opening as it drops. */
+  private fallS = 0;
+  private fallX = 0;
   /** A helping hand for a player behind in a race with friends: the share further it rolls on the road for its speed. */
   help = 0;
   /** Set for a computer rival: it drives itself, held back as the driver says. */
@@ -1003,8 +1006,11 @@ export class Sim {
     if (this.fallen) {
       // The clock runs on while the ball is gone.
       this.time += dt;
-      this.dropV += 40 * dt;
-      this.drop += this.dropV * dt;
+      // Down into the drop, never as far as the ground far below: the view has faded out by then.
+      this.dropV += 24 * dt;
+      this.drop = Math.min(16, this.drop + this.dropV * dt);
+      this.s += (this.fallS - this.s) * Math.min(1, dt * 5);
+      this.x += (this.fallX - this.x) * Math.min(1, dt * 5);
       return;
     }
 
@@ -1262,8 +1268,10 @@ export class Sim {
         }
         break;
       case 'hole':
-        if (this.canFall && Math.abs(ds) < (o.len ?? HOLE_LEN) / 2 && dx < HOLE_HALF && this.h === 0 && this.vh <= 0) {
+        if (this.canFall && Math.abs(ds) < (o.len ?? HOLE_LEN) / 2 - HOLE_RIM && dx < HOLE_HALF && this.h === 0 && this.vh <= 0) {
           this.fallen = true;
+          this.fallS = o.s;
+          this.fallX = o.x;
           this.v = 0;
           this.xv = 0;
           this.turboT = 0;

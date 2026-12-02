@@ -206,6 +206,11 @@ export interface ExtrudeOptions {
   stride?: number;
   /** Share vertices across profile corners for a rounded look. */
   smooth?: boolean;
+  /**
+   * Map the texture across by where each point is on a road of the standard width, rather than along the profile:
+   * so a strip of road beside a hole wears the same part of the road texture as the whole road would there.
+   */
+  uAcross?: boolean;
 }
 
 /**
@@ -254,7 +259,7 @@ export function extrude(track: Track, profile: ProfilePoint[], options: ExtrudeO
       positions[o + 1] = v.y;
       positions[o + 2] = v.z;
       const q = (row * perRow + c) * 2;
-      uvs[q] = column.u;
+      uvs[q] = options.uAcross ? (column.point[0] + track.half) / (2 * track.half) : column.u;
       uvs[q + 1] = frameIndex * STEP * vScale;
     });
   });

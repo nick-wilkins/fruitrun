@@ -107,17 +107,12 @@ export function gooTexture(color: string): Texture {
   return finish(el, false);
 }
 
-/** A hole in the road: a dark pit with a worn rim and the hazard stripes round its edge. */
-export function holeTexture(): Texture {
+/**
+ * The hazard stripes round a hole in the road: a frame `across` and `along` of the picture deep on each side, with
+ * nothing in the middle, where the road itself is cut away.
+ */
+export function holeTexture(across: number, along: number): Texture {
   const [el, g] = canvas(128, 256);
-  const pit = (inset: number, r: number) => {
-    g.beginPath();
-    g.roundRect(inset, inset, 128 - inset * 2, 256 - inset * 2, r);
-  };
-  // Black and yellow warning edge.
-  pit(2, 30);
-  g.save();
-  g.clip();
   g.fillStyle = '#ffd23f';
   g.fillRect(0, 0, 128, 256);
   g.fillStyle = '#2a2018';
@@ -129,15 +124,9 @@ export function holeTexture(): Texture {
     g.lineTo(0, y + 16);
     g.fill();
   }
-  g.restore();
-  // The pit itself, darkest in the middle.
-  const fall = g.createRadialGradient(64, 128, 6, 64, 128, 120);
-  fall.addColorStop(0, '#000000');
-  fall.addColorStop(0.6, '#0b0806');
-  fall.addColorStop(1, '#3a2a1c');
-  pit(12, 22);
-  g.fillStyle = fall;
-  g.fill();
+  const x = Math.round(across * 128);
+  const y = Math.round(along * 256);
+  g.clearRect(x, y, 128 - x * 2, 256 - y * 2);
   return finish(el, false);
 }
 

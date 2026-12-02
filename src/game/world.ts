@@ -36,7 +36,7 @@ import {
   type Texture,
 } from 'three';
 import { ingredient } from '../data/ingredients';
-import { HOLE_HALF, HOLE_LEN, type Course, type CourseObj, type Lane } from './course';
+import { HOLE_CUT, HOLE_LEN, HOLE_RIM, type Course, type CourseObj, type Lane } from './course';
 import { seeded } from './random';
 import {
   bannerTexture,
@@ -310,6 +310,37 @@ function solidRuns(course: Course, index: number): [number, number][] {
   return runs;
 }
 
+/** The rows of holes on a lane: where along the road the openings are, and their middles across it. */
+function holeRows(course: Course, index: number): { s0: number; s1: number; xs: number[] }[] {
+  const rows = new Map<number, { s0: number; s1: number; xs: number[] }>();
+  for (const o of course.objects) {
+    if (o.kind !== 'hole' || o.lane !== index) continue;
+    const half = (o.len ?? HOLE_LEN) / 2 - HOLE_RIM;
+    const row = rows.get(o.s) ?? { s0: o.s - half, s1: o.s + half, xs: [] };
+    row.xs.push(o.x);
+    rows.set(o.s, row);
+  }
+  return [...rows.values()].sort((a, b) => a.s0 - b.s0);
+}
+
+/** A flat wall standing across the road at `s`, from `x0` to `x1`, reaching from the surface down to `depth`. */
+function acrossWall(track: Track, s: number, x0: number, x1: number, depth: number): BufferGeometry {
+  const f = track.at(s, makeFrame());
+  const corner = (x: number, y: number) => new Vector3().copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, y).toArray();
+  const wall = new BufferGeometry();
+  wall.setAttribute('position', new Float32BufferAttribute([...corner(x0, 0), ...corner(x1, 0), ...corner(x1, depth), ...corner(x0, depth)], 3));
+  wall.setIndex([0, 1, 2, 0, 2, 3]);
+  wall.computeVertexNormals();
+  return wall;
+}
+
+/** The parts of `runs` outside every one of `spans`. */
+function without(runs: [number, number][], spans: { s0: number; s1: number }[]): [number, number][] {
+  let out = runs;
+  for (const { s0, s1 } of spans) out = out.flatMap(([a, b]): [number, number][] => (s1 <= a || s0 >= b ? [[a, b]] : [...(s0 > a ? [[a, s0] as [number, number]] : []), ...(s1 < b ? [[s1, b] as [number, number]] : [])]));
+  return out;
+}
+
 /** Keep only the parts of `runs` that fall inside `within`. */
 function clip(runs: [number, number][], within: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
@@ -542,23 +573,50 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
   // Kerbs keep glowing at midnight so the edges of the road can always be seen.
   const kerbMaterial = trackMaterial(stripeTexture(theme.kerbA, theme.kerbB), Math.max(theme.glow, 0.5));
   const underMaterial = new MeshLambertMaterial({ color: theme.under, emissive: theme.under, emissiveIntensity: theme.glow * 0.9 });
+  const pitMaterial = new MeshLambertMaterial({ color: mix(theme.under, '#000000', 0.55), side: DoubleSide });
   course.lanes.forEach((lane, index) => {
     const track = lane.track;
     const half = track.half;
     // Fork arms sit a hair lower so they do not flicker where they overlap the main road.
     const dip = 0;
     const solid = solidRuns(course, index);
+    const rows = holeRows(course, index);
+    /** Road from s0 to s1, with the openings of any row of holes in it left out. */
+    const lay = (s0: number, s1: number, material: MeshLambertMaterial) => {
+      const row = rows.find((r) => s0 >= r.s0 - 0.01 && s1 <= r.s1 + 0.01);
+      if (!row) {
+        // The third number ties a point to the road's edge, so it follows where the road widens or narrows.
+        scene.add(new Mesh(extrude(track, [[-half, dip, -1], [half, dip, 1]], { s0, s1, vScale: 0.1 }), material));
+        return;
+      }
+      // Strips of road between the openings, each wearing its own part of the road's face, with the road's
+      // thickness kept underneath.
+      const strip = (a: number, b: number) => {
+        const [ta, tb] = [a === -half ? -1 : 0, b === half ? 1 : 0];
+        scene.add(new Mesh(extrude(track, [[a, dip, ta], [b, dip, tb]], { s0, s1, vScale: 0.1, uAcross: true }), material));
+        // Its underside runs down from the kerb's foot at an edge of the road, as the road's does elsewhere.
+        const under: [number, number, number][] = [[a === -half ? -half - 0.9 : a, a === -half ? -0.6 : -1.6, ta], [b === half ? half + 0.9 : b, b === half ? -0.6 : -1.6, tb]];
+        scene.add(new Mesh(extrude(track, under, { s0, s1 }), pitMaterial));
+      };
+      let from = -half;
+      for (const x of [...row.xs].sort((a, b) => a - b)) {
+        if (x - HOLE_CUT > from) strip(from, x - HOLE_CUT);
+        from = x + HOLE_CUT;
+      }
+      if (from < half) strip(from, half);
+    };
+    const rowCuts = rows.flatMap((r) => [r.s0, r.s1]);
+    // An arm is one colour throughout: the main road's where it leaves.
+    const tinted = (s: number) => (lane.from ? armRoads[tintAt(lane.from.s0)] : roads[tintAt(s)]);
     for (const [s0, s1] of solid) {
-      // The third number ties a point to the road's edge, so it follows where the road widens or narrows.
-      if (lane.from) {
-        // An arm is one colour throughout: the main road's where it leaves.
-        scene.add(new Mesh(extrude(track, [[-half, dip, -1], [half, dip, 1]], { s0, s1, vScale: 0.1 }), armRoads[tintAt(lane.from.s0)]));
-      } else {
-        const cuts = [s0, ...marks.filter((m) => m > s0 && m < s1), s1];
-        for (let i = 0; i < cuts.length - 1; i++) {
-          const tint = tintAt((cuts[i] + cuts[i + 1]) / 2);
-          scene.add(new Mesh(extrude(track, [[-half, dip, -1], [half, dip, 1]], { s0: cuts[i], s1: cuts[i + 1], vScale: 0.1 }), roads[tint]));
-        }
+      const cuts = [...new Set([s0, ...(lane.from ? [] : marks).filter((m) => m > s0 && m < s1), ...rowCuts.filter((c) => c > s0 && c < s1), s1])].sort((a, b) => a - b);
+      for (let i = 0; i < cuts.length - 1; i++) lay(cuts[i], cuts[i + 1], tinted((cuts[i] + cuts[i + 1]) / 2));
+    }
+    // Each opening is lined down through the thickness of the road, and open to the drop below.
+    for (const row of rows) {
+      for (const x of row.xs) {
+        for (const side of [-1, 1]) scene.add(new Mesh(extrude(track, [[x + side * HOLE_CUT, 0], [x + side * HOLE_CUT, -1.6]], { s0: row.s0, s1: row.s1 }), pitMaterial));
+        for (const s of [row.s0, row.s1]) scene.add(new Mesh(acrossWall(track, s, x - HOLE_CUT, x + HOLE_CUT, -1.6), pitMaterial));
       }
     }
     const leftKerbs = clip(kerbRuns(course.lanes, index, -1), solid);
@@ -572,7 +630,8 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
     // The underside reaches out to the foot of each kerb. Where a kerb is left out because another road lies
     // there, that lip is left out too: on a banked stretch it would otherwise stick up through the other road.
     const within = (runs: [number, number][], s: number) => runs.some(([a, b]) => s >= a && s <= b);
-    for (const [s0, s1] of solid) {
+    // Not under a row of holes: there it would close the drop off.
+    for (const [s0, s1] of without(solid, rows)) {
       const cuts = [...new Set([s0, s1, ...[...leftKerbs, ...rightKerbs].flat().filter((c) => c > s0 && c < s1)])].sort((a, b) => a - b);
       for (let i = 0; i < cuts.length - 1; i++) {
         const middle = (cuts[i] + cuts[i + 1]) / 2;
@@ -752,7 +811,9 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   // Turbo pads share the scrolling chevrons, bigger and tinted hot.
   const turbos = new InstancedMesh(new PlaneGeometry(5.4, 10), new MeshBasicMaterial({ map: padMap, color: '#ff5a2a', ...decal }), count('turbo'));
   const goo = new InstancedMesh(new PlaneGeometry(3.7, 8), new MeshBasicMaterial({ map: gooTexture(theme.goo), ...decal }), count('goo'));
-  const holes = new InstancedMesh(new PlaneGeometry(HOLE_HALF * 2 + 0.6, HOLE_LEN), new MeshBasicMaterial({ map: holeTexture(), ...decal }), count('hole'));
+  // Hazard stripes on the road round each opening.
+  const rimWide = (HOLE_CUT + HOLE_RIM) * 2;
+  const holes = new InstancedMesh(new PlaneGeometry(rimWide, HOLE_LEN), new MeshBasicMaterial({ map: holeTexture(HOLE_RIM / rimWide, HOLE_RIM / HOLE_LEN), ...decal }), count('hole'));
   const crates = new InstancedMesh(new BoxGeometry(2.3, 2.1, 2.1), new MeshLambertMaterial({ map: crateTexture() }), count('crate'));
   const pinMap = bumperTexture('#ff3d3d', '#ffffff');
   pinMap.repeat.set(1, 0.6);

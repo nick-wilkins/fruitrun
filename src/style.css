@@ -2457,25 +2457,40 @@ button.mix-item {
   text-shadow: 0 0 0 #8a4519;
 }
 
-/* Won on Legendary: a soft red glow round the pedestal, behind everything on it. */
+/* Won on Legendary: a glowing red ring round the top of the pedestal, and a red rim on its trophy. */
 .node.legend::after {
   content: '';
   position: absolute;
   left: 50%;
-  top: 40%;
-  z-index: -1;
-  width: calc(var(--nw) + 0.4cqw);
-  height: calc(var(--nh) + 0.2cqw);
-  transform: translate(-50%, -50%);
+  top: 50%;
+  width: calc(var(--nw) + 0.5cqw);
+  height: calc(var(--nh) + 0.4cqw);
+  transform: translate(-50%, -62%);
   border-radius: 50%;
-  box-shadow: 0 0 1.2cqw 0.7cqw rgba(255, 40, 30, 0.75), 0 0 2.6cqw 1.2cqw rgba(255, 60, 40, 0.4);
-  animation: legend-glow 2.4s ease-in-out infinite;
+  border: 0.45cqw solid #ff2a1f;
+  box-shadow: 0 0 1.2cqw 0.5cqw rgba(255, 40, 30, 0.9), inset 0 0 0.9cqw rgba(255, 40, 30, 0.7);
+  animation: legend-glow 2s ease-in-out infinite;
   pointer-events: none;
+}
+
+/* A pedestal the game draws itself glows red all round its own shape instead. */
+.node.legend:has(.cover)::after {
+  display: none;
+}
+
+.node.legend .cover {
+  filter: drop-shadow(0 0 0.3cqw #ff2a1f) drop-shadow(0 0 0.8cqw #ff2a1f) drop-shadow(0 0 1.6cqw #ff2a1f);
+  animation: legend-glow 2s ease-in-out infinite;
+}
+
+.node.legend .trophy {
+  border-color: #d81e14;
+  box-shadow: 0 0 0.8cqw 0.25cqw rgba(255, 40, 30, 0.8);
 }
 
 @keyframes legend-glow {
   50% {
-    opacity: 0.6;
+    opacity: 0.85;
   }
 }
 
