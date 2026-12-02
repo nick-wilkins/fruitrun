@@ -100,6 +100,23 @@ export const PIECES = {
     b.straight(at);
   },
 
+  /** Holes in the road, a lane at a time and never the same lane twice running: steer round or fall off. */
+  holeRun(b, r, d) {
+    let hole = lane(r);
+    for (let i = 0; i < 3; i++) {
+      const at = 24 + i * 40;
+      b.hole(at, hole);
+      // On the busiest levels the middle row leaves only one lane open, at the side: never a squeeze between two.
+      const also = d > 0.85 && i === 1 ? (hole === 0 ? side(r) * 3 : 0) : null;
+      if (also !== null) b.hole(at, also);
+      const open = others(hole).filter((x) => x !== also);
+      b.pickup(at, open[Math.floor(r() * open.length)]);
+      hole = others(hole)[Math.floor(r() * 2)];
+    }
+    b.pad(128, lane(r));
+    b.straight(140);
+  },
+
   /** Tunnel with bumpers sliding across it. */
   sliderTunnel(b, r, d) {
     const count = 2 + Math.round(d * 2);

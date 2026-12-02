@@ -15,7 +15,8 @@ export function jostle(sims: readonly Sim[]): void {
     for (let j = i + 1; j < sims.length; j++) {
       const a = sims[i];
       const b = sims[j];
-      if (a.lane !== b.lane || a.countdown > 0 || b.countdown > 0) continue;
+      // A marble that has fallen through a hole is gone from the road.
+      if (a.lane !== b.lane || a.countdown > 0 || b.countdown > 0 || a.fallen || b.fallen) continue;
       // One sailing over the other does not touch it, and an escalator carries everyone up the middle.
       if (Math.abs(a.h - b.h) > BALL_RADIUS || a.onLift() || b.onLift()) continue;
       const ds = a.s - b.s;

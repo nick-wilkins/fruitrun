@@ -97,7 +97,15 @@ export interface RunHooks {
   results(order: Finisher[] | null): void;
   /** The player has smashed, knocked over or taken the thing at `index`: friends racing along need to hear of it. */
   smash?(index: number): void;
+  /**
+   * The ball has fallen through a hole and dropped out of sight. Start the level again and return true, or return
+   * false where a run cannot be started again (a cup, a race with friends) to have the ball put back on the road.
+   */
+  fell?(): boolean;
 }
+
+/** How long a fallen ball drops out of sight before the level starts again or it is put back. */
+const FALL_TIME = 1.1;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -106,11 +114,6 @@ const WAIT_FOR_RIVALS = 7;
 
 /** How much of the screen's width a finger swipes to take the ball from one kerb to the other. */
 const SWIPE = 0.24;
-/** Holding back by drawing the finger down: this share of the screen's height is ignored, and this much more is all of it. */
-const PULL_SLIP = 0.08;
-const PULL_FULL = 0.14;
-/** A finger wandering down the screen no faster than this, in screen heights a second, is not pulling back. */
-const PULL_WANDER = 0.05;
 
 interface Flying {
   mesh: InstancedMesh;
@@ -313,10 +316,6 @@ export class Run {
    */
   private swipe: { target: number; across: number; shift: number } | null = null;
   private keySteer = 0;
-  private readonly keysBack = new Set<string>();
-  /** How far down the screen the steering finger is, 0 to 1, and where its pull back is measured from. */
-  private pointerDown: number | null = null;
-  private pullFrom = 0;
   private shake = 0;
   private fov = 62;
   private raf = 0;
@@ -325,6 +324,8 @@ export class Run {
   private hudT = 0;
   private owed = 0;
   private disposed = false;
+  /** Seconds since the ball fell through a hole, or null while it is on the course. */
+  private fallT: number | null = null;
 
   private readonly f = makeFrame();
   private readonly v1 = new Vector3();
@@ -353,6 +354,7 @@ export class Run {
   ) {
     this.canvas = renderer.domElement;
     this.sim = new Sim(course, level, (event) => this.react(event));
+    this.sim.canFall = true;
     this.world = buildWorld(course, this.sim.items, level.fruit);
 
     this.color = together ? SEATS[together.slot].color : YOUR_COLOR;
@@ -451,10 +453,6 @@ export class Run {
     }
     const rect = this.canvas.getBoundingClientRect();
     this.pointerAcross = (e.clientX - rect.left) / rect.width - 0.5;
-    // A finger drawn back down the screen holds the ball back. Wherever it lands there is room below to pull all the way.
-    const down = (e.clientY - rect.top) / rect.height;
-    this.pointerDown = e.pointerType === 'mouse' ? null : down;
-    if (e.type === 'pointerdown') this.pullFrom = Math.min(down, 1 - PULL_SLIP - PULL_FULL);
     // A finger steers by swiping from wherever it lands; a mouse steers by where it points.
     if (e.type === 'pointerdown') this.swipe = e.pointerType === 'mouse' ? null : { target: this.sim.x, across: this.pointerAcross, shift: this.sim.shift };
     e.preventDefault();
@@ -464,12 +462,10 @@ export class Run {
     if (e.pointerId !== this.pointerId) return;
     this.pointerId = null;
     this.pointerAcross = null;
-    this.pointerDown = null;
     this.swipe = null;
   };
 
   private readonly onKey = (e: KeyboardEvent) => {
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') e.type === 'keydown' ? this.keysBack.add(e.code) : this.keysBack.delete(e.code);
     const dir = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : 0;
     if (!dir) return;
     if (e.type === 'keydown') this.keySteer = dir;
@@ -479,8 +475,6 @@ export class Run {
   /** Forget held keys and fingers: their release can be missed while paused or in another window. */
   private readonly dropInput = () => {
     this.keySteer = 0;
-    this.keysBack.clear();
-    this.pointerDown = null;
     this.pointerId = null;
     this.pointerAcross = null;
     this.swipe = null;
@@ -494,19 +488,6 @@ export class Run {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   };
-
-  /**
-   * How hard the finger is pulling back, 0 to 1: nothing for a small slip, all of it by a fifth of the screen.
-   * It is measured from the highest the finger has been, and a finger that only wanders down slowly takes the
-   * mark with it, so steering for a whole run never turns into holding back.
-   */
-  private pull(dt: number): number {
-    if (this.pointerDown === null) return 0;
-    const drawn = this.pointerDown - this.pullFrom;
-    if (drawn < 0) this.pullFrom = this.pointerDown;
-    else if (drawn <= PULL_SLIP) this.pullFrom += Math.min(drawn, PULL_WANDER * dt);
-    return clamp((this.pointerDown - this.pullFrom - PULL_SLIP) / PULL_FULL, 0, 1);
-  }
 
   private steer(): number | null {
     // Worked out afresh every frame: the road narrows, widens, and spreads out at a fork.
@@ -568,7 +549,6 @@ export class Run {
     if (this.paused) return;
     // Fixed steps, however long the frame took: the same line earns the same time on any device.
     this.sim.steer = this.steer();
-    this.sim.brake = this.keysBack.size ? 1 : this.pull(dt);
     this.sim.swiping = this.pointerAcross !== null && this.swipe !== null;
     this.owed += dt;
     while (this.owed >= TICK) {
@@ -581,6 +561,14 @@ export class Run {
         this.hooks.results(this.raceResult());
       }
       this.owed -= TICK;
+    }
+    if (this.fallT !== null && (this.fallT += dt) > FALL_TIME) {
+      this.fallT = null;
+      if (!this.hooks.fell?.()) {
+        this.sim.recover();
+        // A finger still down steers on from the ball's new place, not back to the hole.
+        if (this.swipe) this.swipe = { target: this.sim.x, across: this.pointerAcross ?? this.swipe.across, shift: this.sim.shift };
+      }
     }
     this.animate(dt);
     this.renderer.render(this.world.scene, this.camera);
@@ -886,6 +874,11 @@ export class Run {
       case 'results':
         this.resultsDue = true;
         break;
+      case 'fall':
+        sfx.fall();
+        this.shake = Math.max(this.shake, 0.4);
+        this.fallT = 0;
+        break;
     }
   }
 
@@ -898,7 +891,8 @@ export class Run {
     const h = sim.h > 0 ? Math.max(0, sim.h + sim.vh * lead) : 0;
     const f = sim.frameAt(s, this.f);
     this.v1.copy(f.r).negate();
-    this.v2.copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, BALL_RADIUS + h);
+    // A ball that has fallen through a hole drops away below the road.
+    this.v2.copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, BALL_RADIUS + h - sim.drop);
     pip.root.matrix.makeBasis(this.v1, f.u, f.t).setPosition(this.v2);
     pip.root.matrixWorldNeedsUpdate = true;
 
@@ -907,7 +901,7 @@ export class Run {
     shadow.matrix.makeBasis(f.r, f.t, f.u).scale(this.v4.set(shrink, shrink, 1)).setPosition(this.v3);
     shadow.matrixWorldNeedsUpdate = true;
     // Nothing to cast a shadow on where the road has been taken away.
-    shadow.visible = pip.root.visible && !sim.overGap();
+    shadow.visible = pip.root.visible && !sim.overGap() && !sim.fallen;
   }
 
   /** Put the marbles, their shadows and the camera where the rules say they are. */

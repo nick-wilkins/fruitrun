@@ -287,6 +287,16 @@ const app: App = {
         // What this player smashes is gone from friends' roads too.
         // Sent a few times a second, all together: a rack of pins is one message, not ten.
         smash: together ? (index) => void struck.push(index) : undefined,
+        // Falling off starts the level again, except where a run is only had once: there the ball is put back.
+        fell: () => {
+          if (together || cup) {
+            app.toast('Oops, you fell off!');
+            return false;
+          }
+          app.toast('Oops, you fell off! Back to the start.');
+          window.setTimeout(() => app.play(level, race, cup));
+          return true;
+        },
         results: (finished) => {
           order = finished ?? undefined;
           if (together && order) {
@@ -343,7 +353,7 @@ const app: App = {
       void ghostStore
         .get(app.player.id, level.id)
         .then((raw) => {
-          const ghost = readGhost(raw);
+          const ghost = readGhost(raw, level);
           if (ghost && run === mine) mine.haunt(ghost);
         })
         .catch(() => {});

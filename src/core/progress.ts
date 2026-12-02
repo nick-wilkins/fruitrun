@@ -33,7 +33,12 @@ export interface Sip {
 const HISTORY = 12;
 
 /** Bump when courses are re-laid, so best times set on the old layouts stop counting against the new ones. */
-export const COURSES = 4;
+export const COURSES = 5;
+/** The COURSES each world was last re-laid at: times and ghosts kept on a world since then still count. */
+const LAID = [4, 4, 5];
+
+/** Was something kept at layout `courses` set on the course this level has now? */
+export const sameCourse = (level: Level, courses: number | undefined) => (courses ?? 0) >= LAID[level.world] && (courses ?? 0) <= COURSES;
 
 export interface LevelRecord {
   stars: number;
@@ -225,7 +230,7 @@ export function completeLevel(save: Save, level: Level, seconds: number, bonuses
   const previous = save.levels[level.id];
   const shut = LEVELS.filter((l) => !isUnlocked(save, l));
   // A time set on an older layout of this course cannot be compared: the first run on the new one replaces it.
-  const comparable = previous?.courses === COURSES;
+  const comparable = sameCourse(level, previous?.courses);
   const newBest = !previous || !comparable || seconds < previous.time;
   // The list starts from the best time a save already had, from before the list was kept.
   const before = comparable ? (previous.times ?? [{ time: previous.time, on: '' }]) : [];

@@ -217,6 +217,11 @@ export const sfx = {
     tone(1760, 0.5, { volume: 0.2, delay: 0.04 });
     tone(2349, 0.4, { volume: 0.1, delay: 0.08 });
   },
+  /** Falling through a hole: a long whistle down. */
+  fall: () => {
+    tone(1100, 0.9, { type: 'sine', volume: 0.26, to: 140 });
+    tone(1650, 0.7, { type: 'triangle', volume: 0.1, to: 220, delay: 0.05 });
+  },
   /** Speed pad: a whoosh with a rising zip. */
   boost: () => {
     tone(220, 0.45, { type: 'sawtooth', volume: 0.18, to: 1320 });

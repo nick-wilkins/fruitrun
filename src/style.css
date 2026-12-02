@@ -2416,13 +2416,67 @@ button.mix-item {
   font-size: 1.1em;
 }
 
-.node .swept {
+.node .trophy {
   position: absolute;
-  left: -4%;
-  top: 28%;
-  font-size: 1.7cqw;
-  filter: drop-shadow(0 0.15cqw 0.1cqw rgba(0, 0, 0, 0.5));
+  left: -14%;
+  top: 22%;
+  width: 3cqw;
+  height: 3cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9cqw;
+  border-radius: 50%;
+  border: 0.22cqw solid;
+  box-shadow: 0 0.2cqw 0.3cqw rgba(0, 0, 0, 0.4);
   pointer-events: none;
+}
+
+.node .trophy.gold {
+  background: radial-gradient(circle at 50% 35%, #fff3b0, #ffc928);
+  border-color: #a86a00;
+}
+
+.node .trophy.silver {
+  background: radial-gradient(circle at 50% 35%, #ffffff, #b9c2cf);
+  border-color: #6b7686;
+}
+
+.node .trophy.bronze {
+  background: radial-gradient(circle at 50% 35%, #ffd0a0, #c9773a);
+  border-color: #7a3f12;
+}
+
+.node .trophy.silver,
+.node .trophy.bronze {
+  color: transparent;
+  text-shadow: 0 0 0 #7d8796;
+}
+
+.node .trophy.bronze {
+  text-shadow: 0 0 0 #8a4519;
+}
+
+/* Won on Legendary: a soft red glow round the pedestal, behind everything on it. */
+.node.legend::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: -1;
+  width: calc(var(--nw) + 0.4cqw);
+  height: calc(var(--nh) + 0.2cqw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 0 1.2cqw 0.7cqw rgba(255, 40, 30, 0.75), 0 0 2.6cqw 1.2cqw rgba(255, 60, 40, 0.4);
+  animation: legend-glow 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes legend-glow {
+  50% {
+    opacity: 0.6;
+  }
 }
 
 .record {

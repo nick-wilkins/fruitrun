@@ -1,4 +1,5 @@
-import { COURSES } from '../core/progress';
+import { COURSES, sameCourse } from '../core/progress';
+import type { Level } from '../data/levels';
 import type { Sim } from './sim';
 
 /** Seconds between one remembered position and the next: the ghost glides between them. */
@@ -64,11 +65,11 @@ export class Recorder {
 }
 
 /** The ghost held in `raw`, or null if there is none, it cannot be read, or the course has been re-laid since. */
-export function readGhost(raw: string | null): Ghost | null {
+export function readGhost(raw: string | null, level: Level): Ghost | null {
   try {
     if (!raw) return null;
     const kept = JSON.parse(raw) as { v: number; courses: number; time: number; roads: number[]; s: number[]; x: number[]; h: number[] };
-    if (kept.v !== 1 || kept.courses !== COURSES || !(kept.time > 0)) return null;
+    if (kept.v !== 1 || !sameCourse(level, kept.courses) || !(kept.time > 0)) return null;
     const lane: number[] = [];
     for (let i = 0; i < kept.roads.length; i += 2) for (let n = 0; n < kept.roads[i + 1]; n++) lane.push(kept.roads[i]);
     const count = lane.length;

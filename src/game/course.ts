@@ -1,7 +1,7 @@
 import type { Theme } from './themes';
 import { makeFrame, STEP, Track, type Segment, type Span } from './track';
 
-export type ObjKind = 'pad' | 'turbo' | 'crate' | 'slider' | 'pendulum' | 'spinner' | 'windmill' | 'pin' | 'goo' | 'pickup' | 'jump' | 'ring';
+export type ObjKind = 'pad' | 'turbo' | 'crate' | 'slider' | 'pendulum' | 'spinner' | 'windmill' | 'pin' | 'goo' | 'hole' | 'pickup' | 'jump' | 'ring';
 
 /** Pickups marked with this become the level's own fruit rather than a random extra. */
 export const LEVEL_FRUIT = '@fruit';
@@ -20,7 +20,7 @@ export interface CourseObj {
   phase?: number;
   /** Launch speed of a jump. */
   power?: number;
-  /** Half-length of a spinner bar, or the length of a goo patch. */
+  /** Half-length of a spinner bar, or the length of a goo patch or a hole. */
   len?: number;
   /** A fixed ingredient for a pickup. */
   item?: string;
@@ -99,6 +99,10 @@ export interface Snapshot {
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const snap = (len: number) => Math.max(1, Math.round(len / STEP)) * STEP;
+
+/** How long a hole in the road is, and how near its middle line the ball must be to drop into it. */
+export const HOLE_LEN = 9;
+export const HOLE_HALF = 1.15;
 
 /** Air two unrelated bits of track must leave between their edges. At the normal width that is 12 between centres. */
 const MARGIN = 2;
@@ -263,6 +267,11 @@ export class CourseBuilder {
   /** A sticky patch that drags the ball down to a crawl. */
   goo(ahead: number, x: number, len = 8): this {
     return this.add('goo', ahead, x, { len });
+  }
+
+  /** A hole in one lane of the road: roll into it and the ball falls off the course. */
+  hole(ahead: number, x: number, len = HOLE_LEN): this {
+    return this.add('hole', ahead, x, { len });
   }
 
   pickup(ahead: number, x: number, y = 1.3, item?: string): this {

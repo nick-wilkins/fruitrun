@@ -1,7 +1,7 @@
 import { sfx } from '../audio';
 import { ingredient } from '../data/ingredients';
 import { CUPS, cupOpen } from '../core/cups';
-import { COURSES, isUnlocked, legendaryOpen, superBlenderOpen, swept } from '../core/progress';
+import { isUnlocked, legendaryOpen, sameCourse, superBlenderOpen } from '../core/progress';
 import { canRace, DIFFICULTIES, racesUnlocked } from '../core/race';
 import { LEVELS, levelByNumber, WORLDS, type Level } from '../data/levels';
 import { newOn, starTimesFor } from '../game/courses';
@@ -113,7 +113,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
     starts.append(race);
   }
   // The best time opens the list of the five best, with the day each was set.
-  const times = record?.courses === COURSES ? (record.times ?? [{ time: record.time, on: '' }]) : [];
+  const times = sameCourse(level, record?.courses) ? (record.times ?? [{ time: record.time, on: '' }]) : [];
   const best = times.length ? el('button.best-time', { ariaLabel: 'Best times' }, `Best ${formatTime(times[0].time)}`, el('i', {}, '▾')) : null;
   if (best) {
     onTap(best, () => {
@@ -218,8 +218,12 @@ export function mapScreen(app: App): HTMLElement {
       node.append(el('img.prize', { src: asset(fruit.img), alt: fruit.name, title: fruit.name, draggable: false }));
     }
     if (record) node.append(stars(record.stars));
-    // Won at every difficulty: the level wears a trophy.
-    if (swept(record)) node.append(el('div.swept', { title: 'Won on Easy, Medium and Hard' }, '🏆'));
+    // A race won here: the level wears a trophy in the metal of the hardest one won, and Legendary lights the
+    // pedestal red.
+    const won = record?.races;
+    const metal = won?.hard === 1 ? 'gold' : won?.medium === 1 ? 'silver' : won?.easy === 1 ? 'bronze' : null;
+    if (metal) node.append(el(`div.trophy.${metal}`, { title: `Won on ${metal === 'gold' ? 'Hard' : metal === 'silver' ? 'Medium' : 'Easy'}` }, '🏆'));
+    if (won?.legendary === 1) node.classList.add('legend');
     // Played, but not yet with enough stars to open what comes next.
     if (record && record.stars < level.need && LEVELS.some((l) => l.after.includes(level.n))) node.append(el('div.short', {}, `needs ${level.need}★`));
     // Every level waiting to be played pulses, so a fork in the path reads as a choice.

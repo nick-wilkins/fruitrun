@@ -107,6 +107,40 @@ export function gooTexture(color: string): Texture {
   return finish(el, false);
 }
 
+/** A hole in the road: a dark pit with a worn rim and the hazard stripes round its edge. */
+export function holeTexture(): Texture {
+  const [el, g] = canvas(128, 256);
+  const pit = (inset: number, r: number) => {
+    g.beginPath();
+    g.roundRect(inset, inset, 128 - inset * 2, 256 - inset * 2, r);
+  };
+  // Black and yellow warning edge.
+  pit(2, 30);
+  g.save();
+  g.clip();
+  g.fillStyle = '#ffd23f';
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#2a2018';
+  for (let y = -128; y < 256; y += 32) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(128, y + 128);
+    g.lineTo(128, y + 144);
+    g.lineTo(0, y + 16);
+    g.fill();
+  }
+  g.restore();
+  // The pit itself, darkest in the middle.
+  const fall = g.createRadialGradient(64, 128, 6, 64, 128, 120);
+  fall.addColorStop(0, '#000000');
+  fall.addColorStop(0.6, '#0b0806');
+  fall.addColorStop(1, '#3a2a1c');
+  pit(12, 22);
+  g.fillStyle = fall;
+  g.fill();
+  return finish(el, false);
+}
+
 /** Arrows for the sign at a fork. */
 export function forkSignTexture(): Texture {
   const [el, g] = canvas(256, 128);

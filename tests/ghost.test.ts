@@ -33,7 +33,7 @@ describe('a ghost', () => {
   it('follows the run it was recorded from, and crosses the line at the same time', () => {
     // Level 30 has a fork and jumps: the ghost has to follow the side road and the air as well.
     const { sim, recorder, truth } = recorded(29);
-    const ghost = readGhost(recorder.finish(sim.time))!;
+    const ghost = readGhost(recorder.finish(sim.time), LEVELS[29])!;
     expect(ghost.time).toBeCloseTo(sim.time, 2);
     for (const was of truth) {
       const at = ghostAt(ghost, was.time)!;
@@ -50,7 +50,7 @@ describe('a ghost', () => {
 
   it('is nowhere before the start, and gone a moment after it has finished', () => {
     const { sim, recorder } = recorded(0);
-    const ghost = readGhost(recorder.finish(sim.time))!;
+    const ghost = readGhost(recorder.finish(sim.time), LEVELS[0])!;
     expect(ghostAt(ghost, 0)).not.toBeNull();
     expect(ghostAt(ghost, sim.time + 0.5)).not.toBeNull();
     expect(ghostAt(ghost, sim.time + 3)).toBeNull();
@@ -64,8 +64,14 @@ describe('a ghost', () => {
   it('is ignored when it cannot be read or was set on an older layout of the course', () => {
     const { sim, recorder } = recorded(0);
     const raw = recorder.finish(sim.time);
-    expect(readGhost(null)).toBeNull();
-    expect(readGhost(raw.slice(0, 40))).toBeNull();
-    expect(readGhost(JSON.stringify({ ...JSON.parse(raw), courses: COURSES - 1 }))).toBeNull();
+    const village = LEVELS.find((level) => level.world === 2)!;
+    expect(readGhost(null, LEVELS[0])).toBeNull();
+    expect(readGhost(raw.slice(0, 40), LEVELS[0])).toBeNull();
+    expect(readGhost(JSON.stringify({ ...JSON.parse(raw), courses: COURSES - 1 }), village)).toBeNull();
+  });
+
+  it('still counts on a world that was not re-laid since it was kept', () => {
+    const { sim, recorder } = recorded(0);
+    expect(readGhost(JSON.stringify({ ...JSON.parse(recorder.finish(sim.time)), courses: COURSES - 1 }), LEVELS[0])).not.toBeNull();
   });
 });

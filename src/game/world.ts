@@ -36,7 +36,7 @@ import {
   type Texture,
 } from 'three';
 import { ingredient } from '../data/ingredients';
-import type { Course, CourseObj, Lane } from './course';
+import { HOLE_HALF, HOLE_LEN, type Course, type CourseObj, type Lane } from './course';
 import { seeded } from './random';
 import {
   bannerTexture,
@@ -46,6 +46,7 @@ import {
   crateTexture,
   forkSignTexture,
   gooTexture,
+  holeTexture,
   groundTexture,
   padTexture,
   roadTexture,
@@ -751,6 +752,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   // Turbo pads share the scrolling chevrons, bigger and tinted hot.
   const turbos = new InstancedMesh(new PlaneGeometry(5.4, 10), new MeshBasicMaterial({ map: padMap, color: '#ff5a2a', ...decal }), count('turbo'));
   const goo = new InstancedMesh(new PlaneGeometry(3.7, 8), new MeshBasicMaterial({ map: gooTexture(theme.goo), ...decal }), count('goo'));
+  const holes = new InstancedMesh(new PlaneGeometry(HOLE_HALF * 2 + 0.6, HOLE_LEN), new MeshBasicMaterial({ map: holeTexture(), ...decal }), count('hole'));
   const crates = new InstancedMesh(new BoxGeometry(2.3, 2.1, 2.1), new MeshLambertMaterial({ map: crateTexture() }), count('crate'));
   const pinMap = bumperTexture('#ff3d3d', '#ffffff');
   pinMap.repeat.set(1, 0.6);
@@ -778,7 +780,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
 
   const instance: number[] = [];
   const pickups = new Map<number, PickupVisual>();
-  const used = { pad: 0, turbo: 0, goo: 0, crate: 0, pin: 0, slider: 0, spinner: 0, pendulum: 0, ring: 0 };
+  const used = { pad: 0, turbo: 0, goo: 0, hole: 0, crate: 0, pin: 0, slider: 0, spinner: 0, pendulum: 0, ring: 0 };
   const stretch = new Matrix4();
   course.objects.forEach((o, i) => {
     const on = lanes[o.lane].track;
@@ -792,6 +794,9 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
         break;
       case 'goo':
         goo.setMatrixAt(used.goo++, lying(on, o.s, o.x, 0.045).multiply(stretch.makeScale(1, (o.len ?? 8) / 8, 1)));
+        break;
+      case 'hole':
+        holes.setMatrixAt(used.hole++, lying(on, o.s, o.x, 0.05).multiply(stretch.makeScale(1, (o.len ?? HOLE_LEN) / HOLE_LEN, 1)));
         break;
       case 'crate':
         instance[i] = used.crate;
@@ -863,6 +868,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   pads.count = used.pad;
   turbos.count = used.turbo;
   goo.count = used.goo;
+  holes.count = used.hole;
   crates.count = used.crate;
   pins.count = used.pin;
   sliders.count = used.slider;
@@ -871,7 +877,7 @@ export function buildWorld(course: Course, items: (string | undefined)[], fruitI
   rings.count = used.ring;
   // Moving things can stray outside the bounds they were first given.
   for (const mesh of [crates, pins, sliders, spinners, balls, rods]) mesh.frustumCulled = false;
-  scene.add(pads, turbos, goo, crates, pins, sliders, spinners, hubs, balls, rods, rings);
+  scene.add(pads, turbos, goo, holes, crates, pins, sliders, spinners, hubs, balls, rods, rings);
 
   const dispose = () => {
     const shared = new Set(iconCache.values());

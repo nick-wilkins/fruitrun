@@ -105,6 +105,8 @@ export const INTRO: Record<PieceName, number> = {
   forkThree: 10, tunnelWiggle: 10, climb: 10,
   forkTwinLoops: 11, forkLoops: 11,
   forkLift: 12,
+  // Blossom Village's own: holes to fall through.
+  holeRun: 40,
 };
 
 /** What a child would call each kind of piece, for the "new on this level" line. */
@@ -194,7 +196,7 @@ const FAMILIES: Record<string, PieceName[]> = {
 const RHYTHM = ['speed', 'hazards', 'forks', 'air', 'tunnels', 'loops', 'hazards', 'hills', 'spirals', 'forks', 'air', 'hazards', 'speed', 'tunnels', 'loops'];
 
 /** A recipe for a level that has none written by hand: one piece from each family in a set rhythm, no piece more than twice. */
-function autoRecipe(r: Rng, difficulty: number): PieceName[] {
+function autoRecipe(r: Rng, difficulty: number, world: number): PieceName[] {
   const start = Math.floor(r() * RHYTHM.length);
   const recipe: PieceName[] = [];
   // Harder levels are longer: 11 pieces for the gentlest, 15 for the hardest.
@@ -205,6 +207,8 @@ function autoRecipe(r: Rng, difficulty: number): PieceName[] {
     if (recipe.filter((p) => p === piece).length >= 2) piece = family[(family.indexOf(piece) + 1) % family.length];
     recipe.push(piece);
   }
+  // In Blossom Village there are holes to fall through, a third and two thirds of the way along.
+  if (world === 2) for (const at of [Math.round(length / 3), Math.round((length * 2) / 3) + 1]) recipe.splice(at, 0, 'holeRun');
   return recipe;
 }
 
@@ -255,7 +259,7 @@ const FINALES: Link[] = [
 /** Assemble a level from its recipe, trying links and mirror images until each piece fits without hitting the rest. */
 function generate(level: Level, attempt = 0): CourseBuilder {
   const r = seeded(level.n * 7919 + attempt * 104729);
-  const recipe = RECIPES[level.id] ?? autoRecipe(r, level.difficulty);
+  const recipe = RECIPES[level.id] ?? autoRecipe(r, level.difficulty, level.world);
   const difficulty = level.difficulty;
   const b = new CourseBuilder();
   b.pad(34, 0).pickup(52, -3).pickup(66, 3);
@@ -311,6 +315,9 @@ export type StarTimes = [number, number, number, number];
 
 const built = new Map<string, { course: Course; starTimes: StarTimes; handsFree: { smart: number; ace: number } }>();
 
+/** Five-star times set by hand where the worked-out one proved too tight to be fun. */
+export const FIVE_STARS: Partial<Record<string, number>> = { 'level-31': 54 };
+
 /**
  * Star times come from playing the course hands-free three ways: never steering, a careful player's line, and an
  * expert's line driven for time alone. Five stars means beating the quicker of the two drivers; matching it earns
@@ -320,9 +327,9 @@ function calibrate(course: Course, level: Level): { starTimes: StarTimes; handsF
   const idle = timeCourse(course, level, 'none');
   const handsFree = { smart: timeCourse(course, level, 'smart'), ace: timeCourse(course, level, 'ace') };
   const best = Math.min(handsFree.ace, handsFree.smart, idle - 4);
-  const five = Math.floor(best * 0.985);
+  const five = FIVE_STARS[level.id] ?? Math.floor(best * 0.985);
   const step = Math.max(1, (idle - five) / 4);
-  const four = Math.max(Math.ceil(best), Math.round(five + step));
+  const four = Math.max(five + 1, Math.ceil(best), Math.round(five + step));
   const three = Math.max(four + 1, Math.round(five + step * 2));
   return { starTimes: [five, four, three, Math.max(three + 1, Math.round(five + step * 3))], handsFree };
 }

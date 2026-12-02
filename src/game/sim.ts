@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Feats } from '../core/progress';
 import type { Level } from '../data/levels';
-import { GRIP, LEVEL_FRUIT, type Course, type CourseObj } from './course';
+import { GRIP, HOLE_LEN, HOLE_HALF, LEVEL_FRUIT, type Course, type CourseObj } from './course';
 import { seeded } from './random';
 import { makeFrame, type Frame } from './track';
 
@@ -14,13 +14,6 @@ export const TURBO_SPEED = 86;
 const TURBO_TIME = 2.2;
 const GRAVITY = 11;
 export const COUNTDOWN = 3;
-/** Holding back takes this much speed off a second at its hardest, down to a gentle roll and no slower. */
-const HOLD_BACK = 45;
-const ROLL = 14;
-/** Holding back this hard or harder ends a turbo; a lighter touch only takes the edge off once it is over. */
-const ENDS_TURBO = 0.5;
-/** After a pad is touched, holding back does nothing for this long: time to let go of the pull that got the ball there. */
-const PAD_GRACE = 0.5;
 const START_S = 12;
 /** How far past the kerb a steering target may reach, so pressing into the wall registers as a scrape. */
 export const PUSH = 1.2;
@@ -111,9 +104,20 @@ const SLOTS = 15;
 const GATES = 40;
 
 export type SimEvent =
-  | { type: 'tick' | 'go' | 'land' | 'scrape' | 'finish' | 'results' | 'fork' | 'goo' | 'launch' | 'lift' | 'knock' }
+  | { type: 'tick' | 'go' | 'land' | 'scrape' | 'finish' | 'results' | 'fork' | 'goo' | 'launch' | 'lift' | 'knock' | 'fall' }
   | { type: 'boost' | 'turbo' | 'crate' | 'pin' | 'bump' | 'ring' | 'jump'; index: number }
   | { type: 'pickup'; index: number; id: string };
+
+/** How far behind its own spot a thing still reaches back along the road: a hole runs on past its middle. */
+const reachBack = (o: CourseObj) => (o.kind === 'hole' ? (o.len ?? HOLE_LEN) / 2 + 1 : 0);
+
+/** Points along a hole, `ahead` being how far ahead its middle is, close enough together that no line slips between. */
+const holeSpan = (o: CourseObj, ahead: number) => {
+  const half = (o.len ?? HOLE_LEN) / 2 + 1;
+  const points: number[] = [];
+  for (let s = -half; s <= half; s += 1.5) points.push(ahead + s);
+  return points;
+};
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -139,11 +143,13 @@ export class Sim {
   /** Set while `steer` comes from a finger swiping on a touch screen. */
   swiping = false;
   autopilot: Autopilot = 'none';
-  /** How hard the player is holding the ball back, 0 to 1. It works in the air too, where it also brings the ball down sooner. */
-  brake = 0;
-  /** Seconds for which holding back does nothing: just after a pad, and while being flung across a gap. */
-  private freeT = 0;
-  private flung = false;
+  /** Whether a hole drops this ball off the course. Only the player's: rivals and the timing runs roll on. */
+  canFall = false;
+  /** Set once the ball has dropped into a hole. It goes nowhere until `recover` puts it back. */
+  fallen = false;
+  /** How far below the road a fallen ball has dropped. */
+  drop = 0;
+  private dropV = 0;
   /** A helping hand for a player behind in a race with friends: the share further it rolls on the road for its speed. */
   help = 0;
   /** Set for a computer rival: it drives itself, held back as the driver says. */
@@ -463,6 +469,24 @@ export class Sim {
     return this.course.gaps.some((g) => g.lane === this.lane && this.s > g.s0 && this.s < g.s1);
   }
 
+  /**
+   * Put a fallen ball back on the road short of the hole it fell into, in the nearest lane clear of holes, rolling
+   * gently. For a race that cannot be started again: the time lost is the price of falling.
+   */
+  recover(): void {
+    if (!this.fallen) return;
+    // The row of holes it fell into: every row leaves a lane open.
+    const row = this.course.objects.filter((o) => o.kind === 'hole' && o.lane === this.lane && Math.abs(o.s - this.s) <= (o.len ?? HOLE_LEN) / 2 + 0.5);
+    const from = Math.min(this.s, ...row.map((o) => o.s - (o.len ?? HOLE_LEN) / 2)) - 12;
+    const open = [0, -3, 3].filter((x) => row.every((o) => Math.abs(o.x - x) > 2.5));
+    this.s = from;
+    this.x = open.sort((a, b) => Math.abs(a - this.x) - Math.abs(b - this.x))[0];
+    this.fallen = false;
+    this.drop = this.dropV = 0;
+    this.h = this.vh = 0;
+    this.v = CRUISE * 0.6;
+  }
+
   /** Is the ball on an escalator? */
   onLift(): boolean {
     return this.course.lifts.some((l) => l.lane === this.lane && this.s >= l.s0 && this.s <= l.s1);
@@ -619,6 +643,7 @@ export class Sim {
       const lead = (Math.max(0, ahead) / pace) * driver.foresee;
       if (o.kind === 'crate') mark(o.x, 2.15, much);
       else if (o.kind === 'goo') mark(o.x, 2, much * 0.8);
+      else if (o.kind === 'hole') mark(o.x, 2.2, much);
       else if (o.kind === 'slider' || o.kind === 'pendulum') mark(this.swingX(o, lead), 2.1, much);
       else if (o.kind === 'spinner') mark(o.x, (o.len ?? 3.2) + 0.4, much);
       else if (o.kind === 'windmill') for (const x of this.sailsAt(o, lead)) mark(x, 2.4, much);
@@ -822,6 +847,7 @@ export class Sim {
         want(0.25, 1.9, true);
       } else if (o.kind === 'crate') avoid([o.x], 2.1, cost);
       else if (o.kind === 'goo') avoid([o.x], 1.95, cost, (o.len ?? 8) / 2 + 0.5);
+      else if (o.kind === 'hole') avoid([o.x], 1.95, cost, (o.len ?? HOLE_LEN) / 2 + 0.5);
       else if (o.kind === 'slider' || o.kind === 'pendulum') avoid([this.swingX(o, lead)], 2.0, cost + 0.3);
       else if (o.kind === 'spinner') {
         // A turning bar blocks the whole road when it lies across it and hardly any when it lies along it: what
@@ -859,8 +885,9 @@ export class Sim {
     for (const i of this.byLane[this.lane]) {
       const o = this.course.objects[i];
       const ahead = o.s - this.s;
-      if (ahead < 0.5 || ahead > 36 || this.gone(i)) continue;
+      if (ahead + reachBack(o) < 0.5 || ahead > 36 || this.gone(i)) continue;
       if (o.kind === 'crate' || o.kind === 'goo') hazards.push({ s: ahead, x: o.x, wide: 2.3 });
+      else if (o.kind === 'hole') for (const s of holeSpan(o, ahead)) hazards.push({ s, x: o.x, wide: 2.5 });
       else if (o.kind === 'slider' || o.kind === 'pendulum') hazards.push({ s: ahead, x: this.swingX(o), wide: 2.4 });
       else if (o.kind === 'spinner') hazards.push({ s: ahead, x: o.x, wide: (o.len ?? 3.2) + 0.6 });
       else if (o.kind === 'windmill') for (const x of this.sailsAt(o)) hazards.push({ s: ahead, x, wide: 2.6 });
@@ -878,6 +905,46 @@ export class Sim {
   }
 
   /**
+   * A test driver's line kept off any hole close ahead: whatever it is heading for, it does not cut across a hole
+   * to get there, but goes round by the side of it the ball is already on.
+   */
+  private besideHoles(target: number): number {
+    // On a slippery road the ball slides on past where it was steered: give the holes a wider berth.
+    const clear = HOLE_HALF + (GRIP[this.course.mood] === Infinity ? 1.3 : 1.9);
+    const look = Math.max(14, this.v * 0.7);
+    // Holes side by side in the same stretch make one wall with a way round it.
+    const spans: [number, number, number][] = [];
+    for (const i of this.byLane[this.lane]) {
+      const o = this.course.objects[i];
+      if (o.kind !== 'hole') continue;
+      const half = (o.len ?? HOLE_LEN) / 2;
+      const ahead = o.s - this.s;
+      if (ahead + half < -0.5) continue;
+      if (ahead - half > look) break;
+      spans.push([o.x - clear, o.x + clear, o.s]);
+    }
+    // Nearest stretch first, across the road within it.
+    spans.sort((p, q) => p[2] - q[2] || p[0] - q[0]);
+    const walls: [number, number, number][] = [];
+    for (const span of spans) {
+      const last = walls[walls.length - 1];
+      if (last && Math.abs(span[2] - last[2]) < 1 && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+      else walls.push([...span]);
+    }
+    // Only the nearest stretch: once past it there is room to line up for the next.
+    for (const [lo, hi, at] of walls) {
+      if (Math.abs(at - walls[0][2]) > 1) break;
+      if (Math.max(target, this.x) < lo || Math.min(target, this.x) > hi) continue;
+      // Round by the side nearer the ball, if that side of the road has room for it.
+      const left = lo >= -this.limit + 0.6;
+      const right = hi <= this.limit - 0.6;
+      const goLeft = left && (!right || this.x < (lo + hi) / 2);
+      target = goLeft ? Math.min(target, lo) : Math.max(target, hi);
+    }
+    return target;
+  }
+
+  /**
    * An expert's line, driving for time alone: it sets the five-star time. It heads for the next speed pad, ring or
    * ramp it can actually reach, takes the inside of bends otherwise, and sidesteps blockers at the last moment.
    */
@@ -889,9 +956,10 @@ export class Sim {
     for (const i of this.byLane[this.lane]) {
       const o = this.course.objects[i];
       const ahead = o.s - this.s;
-      if (ahead < -1 || ahead > 60 || this.gone(i)) continue;
+      if (ahead + reachBack(o) < -1 || ahead > 60 || this.gone(i)) continue;
       if (o.kind === 'crate') blockers.push({ s: ahead, x: o.x, wide: 2.15 });
       else if (o.kind === 'goo') blockers.push({ s: ahead, x: o.x, wide: 2.0 });
+      else if (o.kind === 'hole') for (const s of holeSpan(o, ahead)) blockers.push({ s, x: o.x, wide: 2.3 });
       else if (o.kind === 'slider' || o.kind === 'pendulum') blockers.push({ s: ahead, x: this.swingX(o), wide: 2.1 });
       else if (o.kind === 'spinner') blockers.push({ s: ahead, x: o.x, wide: (o.len ?? 3.2) + 0.4 });
       else if (o.kind === 'windmill') for (const x of this.sailsAt(o)) blockers.push({ s: ahead, x, wide: 2.4 });
@@ -932,6 +1000,14 @@ export class Sim {
       this.v = CRUISE * 0.6;
     }
 
+    if (this.fallen) {
+      // The clock runs on while the ball is gone.
+      this.time += dt;
+      this.dropV += 40 * dt;
+      this.drop += this.dropV * dt;
+      return;
+    }
+
     const f = this.frameAt(this.s, this.f);
 
     // Steering: the ball chases the finger; let go and it holds its line.
@@ -942,7 +1018,7 @@ export class Sim {
     this.riding = riding;
     const driver = this.driver;
     const line = this.autopilot;
-    const wanted = riding ? 0 : driver ? this.decide(driver, dt) : line === 'ace' ? this.aceLine() : line === 'smart' ? this.smartLine() : this.steer;
+    const wanted = riding ? 0 : driver ? this.decide(driver, dt) : line === 'ace' ? this.besideHoles(this.aceLine()) : line === 'smart' ? this.besideHoles(this.smartLine()) : this.steer;
     const target = this.finished || this.knockT > 0 ? null : wanted;
     // On a wet or icy road the ball takes a moment to answer, and slides on when you let go.
     const grip = GRIP[this.course.mood];
@@ -982,8 +1058,6 @@ export class Sim {
       }
     }
 
-    this.freeT -= dt;
-    const held = this.freeT > 0 || this.flung ? 0 : this.brake;
     // Speed: always rolling, quicker downhill, and boosts fade slowly so chaining them pays off.
     this.turboT -= dt;
     if (this.finished) {
@@ -994,16 +1068,12 @@ export class Sim {
       this.v += (LIFT_SPEED - this.v) * Math.min(1, dt * 6);
       this.time += dt;
     } else {
-      // Held back hard, a turbo ends. Whatever the road does to the speed still happens: holding back only ever
-      // takes speed off, down to a roll, so no touch of it is quicker than none.
-      if (held >= ENDS_TURBO) this.turboT = 0;
       if (this.v < CRUISE) this.v += 10 * dt;
       else this.v -= (this.v - CRUISE) * 0.24 * dt;
       this.v -= GRAVITY * f.t.y * dt;
       // Turbo holds a speed far above the usual limit, then it bleeds off quickly.
       if (this.turboT > 0) this.v = Math.max(this.v, TURBO_SPEED);
       else if (this.v > MAX_SPEED) this.v -= (this.v - MAX_SPEED) * 2.5 * dt;
-      if (held > 0 && this.turboT <= 0 && this.v > ROLL) this.v = Math.max(ROLL, this.v - HOLD_BACK * held * dt);
       this.v = clamp(this.v, MIN_SPEED, TURBO_SPEED);
       this.time += dt;
     }
@@ -1065,8 +1135,6 @@ export class Sim {
         this.v = Math.max(this.v, 30);
         this.vh = (13 * (gap.s1 - gap.s0 + 4)) / 43;
         this.h = Math.max(this.h, 0.01);
-        // The arc is made to clear the gap: there is no cutting it short.
-        this.flung = true;
         this.tally.launches++;
         this.emit({ type: 'launch' });
       } else if (this.h === 0 && this.s > gap.s0 && this.s < gap.s1 - 1) {
@@ -1077,14 +1145,11 @@ export class Sim {
     }
 
     if (this.h > 0 || this.vh > 0) {
-      // Held back in the air the ball drops sooner as well as travelling less far: a jump can be cut short to
-      // come down on something worth landing on.
-      this.vh -= 26 * (1 + held) * dt;
+      this.vh -= 26 * dt;
       this.h += this.vh * dt;
       if (this.h <= 0) {
         this.h = 0;
         this.vh = 0;
-        this.flung = false;
         this.emit({ type: 'land' });
       }
     }
@@ -1124,7 +1189,6 @@ export class Sim {
         if (Math.abs(ds) < 3 && dx < 1.9 && this.h < 0.6 && ready) {
           this.readyAt[index] = Infinity;
           this.v = Math.max(this.v, Math.min(MAX_SPEED, Math.max(this.v, CRUISE) + 13));
-          this.freeT = PAD_GRACE;
           this.boostT = Math.max(this.boostT, 1.1);
           this.emit({ type: 'boost', index });
         }
@@ -1133,7 +1197,6 @@ export class Sim {
         if (Math.abs(ds) < 4 && dx < 2.6 && this.h < 0.6 && ready) {
           this.readyAt[index] = Infinity;
           this.turboT = TURBO_TIME;
-          this.freeT = PAD_GRACE;
           this.v = TURBO_SPEED;
           this.boostT = TURBO_TIME;
           this.tally.turbos++;
@@ -1196,6 +1259,16 @@ export class Sim {
             this.tally.hits++;
           this.emit({ type: 'bump', index });
           }
+        }
+        break;
+      case 'hole':
+        if (this.canFall && Math.abs(ds) < (o.len ?? HOLE_LEN) / 2 && dx < HOLE_HALF && this.h === 0 && this.vh <= 0) {
+          this.fallen = true;
+          this.v = 0;
+          this.xv = 0;
+          this.turboT = 0;
+          this.boostT = 0;
+          this.emit({ type: 'fall' });
         }
         break;
       case 'goo':

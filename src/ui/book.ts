@@ -1,6 +1,6 @@
 import { sfx } from '../audio';
 import { AWARDS } from '../core/awards';
-import { COURSES, isUnlocked, legendaryOpen, swept, type Sip } from '../core/progress';
+import { isUnlocked, legendaryOpen, sameCourse, swept, type Sip } from '../core/progress';
 import { DIFFICULTIES, racesUnlocked } from '../core/race';
 import { COMBOS, COMBO_GROUPS, RATINGS, type Combo } from '../core/smoothie';
 import { CATEGORY_LABEL, INGREDIENTS, ingredient } from '../data/ingredients';
@@ -233,7 +233,7 @@ function records(app: App): HTMLElement {
           el('img', { src: asset(ingredient(level.fruit).img), alt: '' }),
           el('span', {}, `${level.label}. ${level.name}`),
           stars(record.stars),
-          el('b', {}, record.courses === COURSES ? formatTime(record.time) : '-'),
+          el('b', {}, sameCourse(level, record.courses) ? formatTime(record.time) : '-'),
           racing ? raceMedals(record.races, DIFFICULTIES.filter(({ id }) => id !== 'legendary' || legendaryOpen(record))) : null,
         ),
       );
