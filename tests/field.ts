@@ -3,7 +3,7 @@ import type { Level } from '../src/data/levels';
 import { jostle } from '../src/game/contact';
 import { courseFor } from '../src/game/courses';
 import { GRID, gridSlot, rivalDrivers } from '../src/game/rivals';
-import { Sim, TICK, type Driver } from '../src/game/sim';
+import { FALL_TIME, Sim, TICK, type Driver } from '../src/game/sim';
 
 const hands = { speed: 1, easeOff: 0, fork: 0, wise: 0, polish: 0, roads: [] as number[], side: 0, care: 1, sight: 1.2, seed: 0 };
 
@@ -44,6 +44,8 @@ export function raceAgainst(level: Level, difficulty: Difficulty, standIn: Stand
     }, () => 0);
     sim.shareWith(player);
     sim.driver = driver;
+    sim.canFall = true;
+    sim.putBackAfter = FALL_TIME;
     sim.chase = () => player.progress();
     sim.x = gridSlot(i, cast.length);
     return sim;

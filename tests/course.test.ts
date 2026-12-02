@@ -5,7 +5,8 @@ import { LEVELS } from '../src/data/levels';
 import { jostle } from '../src/game/contact';
 import { findClash, type CourseObj } from '../src/game/course';
 import { courseFor, FIVE_STARS, INTRO, RECIPES, starTimesFor } from '../src/game/courses';
-import { Sim, timeCourse } from '../src/game/sim';
+import { rivalDrivers } from '../src/game/rivals';
+import { FALL_TIME, Sim, timeCourse } from '../src/game/sim';
 
 describe.each(LEVELS)('$name course', (level) => {
   const course = courseFor(level);
@@ -286,6 +287,28 @@ describe('holes in the road', () => {
     expect(sim.s).toBeGreaterThan(double.s + 10);
     expect(sim.s).toBeLessThan(next.s - 4);
     expect(Math.abs(sim.x - next.x)).toBeGreaterThan(2.5);
+  });
+
+  it('drop a computer rival shoved into one, and put it back on the road a moment later', () => {
+    const level = village[0];
+    const course = courseFor(level);
+    const hole = course.objects.find((o) => o.kind === 'hole' && o.lane === 0)!;
+    const rival = new Sim(course, level, () => {}, () => 0);
+    rival.driver = rivalDrivers(level, 'easy')[0];
+    rival.canFall = true;
+    rival.putBackAfter = FALL_TIME;
+    rival.skipCountdown();
+    rival.s = hole.s - 3.5;
+    rival.x = hole.x;
+    rival.step(1 / 120);
+    expect(rival.fallen).toBe(true);
+    for (let i = 0; i < 120 * FALL_TIME + 2 && rival.fallen; i++) rival.step(1 / 120);
+    expect(rival.fallen).toBe(false);
+    expect(rival.s).toBeLessThan(hole.s - 4);
+    expect(Math.abs(rival.x - hole.x)).toBeGreaterThan(2.5);
+    // Back on the road, it goes round the hole this time.
+    for (let i = 0; i < 120 * 3 && rival.s < hole.s + 6; i++) rival.step(1 / 120);
+    expect(rival.s).toBeGreaterThan(hole.s + 6);
   });
 
   it('leave a fallen ball out of bumping into others', () => {

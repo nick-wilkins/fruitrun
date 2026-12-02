@@ -15,6 +15,8 @@ const TURBO_TIME = 2.2;
 const GRAVITY = 11;
 export const COUNTDOWN = 3;
 const START_S = 12;
+/** How long a ball that has fallen into a hole is gone before the level starts again or it is put back on the road. */
+export const FALL_TIME = 1.7;
 /** How far past the kerb a steering target may reach, so pressing into the wall registers as a scrape. */
 export const PUSH = 1.2;
 /** The rules always advance in steps this long, so a course plays the same at any frame rate. */
@@ -143,10 +145,13 @@ export class Sim {
   /** Set while `steer` comes from a finger swiping on a touch screen. */
   swiping = false;
   autopilot: Autopilot = 'none';
-  /** Whether a hole drops this ball off the course. Only the player's: rivals and the timing runs roll on. */
+  /** Whether a hole drops this ball off the course: the player's and the computer rivals'. The timing runs roll on. */
   canFall = false;
   /** Set once the ball has dropped into a hole. It goes nowhere until `recover` puts it back. */
   fallen = false;
+  /** For a computer rival: seconds after falling that it is put back on the road by itself. */
+  putBackAfter: number | null = null;
+  private fallenT = 0;
   /** How far below the road a fallen ball has dropped. */
   drop = 0;
   private dropV = 0;
@@ -485,6 +490,7 @@ export class Sim {
     this.s = from;
     this.x = open.sort((a, b) => Math.abs(a - this.x) - Math.abs(b - this.x))[0];
     this.fallen = false;
+    this.fallenT = 0;
     this.drop = this.dropV = 0;
     this.h = this.vh = 0;
     this.v = CRUISE * 0.6;
@@ -1011,6 +1017,9 @@ export class Sim {
       this.drop = Math.min(16, this.drop + this.dropV * dt);
       this.s += (this.fallS - this.s) * Math.min(1, dt * 5);
       this.x += (this.fallX - this.x) * Math.min(1, dt * 5);
+      this.fallenT += dt;
+      // A rival has no fade to hide it: it is back on the road once it has dropped as far as it goes.
+      if (this.putBackAfter !== null && (this.fallenT >= this.putBackAfter || this.drop >= 16)) this.recover();
       return;
     }
 

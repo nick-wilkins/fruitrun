@@ -33,7 +33,7 @@ import { ghostAt, Recorder, type Ghost } from './ghost';
 import type { Course } from './course';
 import { seeded } from './random';
 import { GRID, gridSlot } from './rivals';
-import { BALL_RADIUS, COUNTDOWN, CRUISE, MAX_SPEED, MIN_SPEED, PUSH, Sim, TICK, type Driver, type SimEvent } from './sim';
+import { BALL_RADIUS, COUNTDOWN, CRUISE, FALL_TIME, MAX_SPEED, MIN_SPEED, PUSH, Sim, TICK, type Driver, type SimEvent } from './sim';
 import { blobTexture } from './textures';
 import { makeFrame } from './track';
 import { buildWorld, PIVOT, standing, type World } from './world';
@@ -104,8 +104,7 @@ export interface RunHooks {
   fell?(): boolean;
 }
 
-/** How long a fallen ball drops before the level starts again or it is put back, and how much of that is the fade to black. */
-const FALL_TIME = 1.7;
+/** How much of a fall is the fade to black before the level starts again or the ball is put back. */
 const FADE_TIME = 0.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -380,6 +379,9 @@ export class Run {
       const sim = new Sim(course, level, (event) => this.rivalReact(sim, event), seeded(level.n * 31 + i));
       sim.shareWith(this.sim);
       sim.driver = field.drivers[i];
+      // A rival steered or shoved into a hole falls too, and is back on the road a moment later.
+      sim.canFall = true;
+      sim.putBackAfter = FALL_TIME;
       sim.chase = () => this.sim.progress();
       sim.x = gridSlot(i, field.rivals.length);
       // In the dark only the player carries a lamp, so the rivals glow a little to stay in sight.
@@ -788,6 +790,7 @@ export class Run {
       }
     } else if (event.type === 'finish') this.sparks.burst(sim.point(sim.s, sim.x, 2, this.v1), 40, ['#ffffff', '#ffd23f', '#4aa3ff', '#ff7ac0'], 10);
     else if (event.type === 'boost' || event.type === 'turbo') this.sparks.burst(sim.point(sim.s, sim.x, 0.5, this.v1), 8, ['#eaff3d', '#ffffff'], 4);
+    else if (event.type === 'fall' && sim.lane === this.sim.lane && Math.abs(sim.s - this.sim.s) < 40) sfx.fall();
   }
 
   private react(event: SimEvent): void {
