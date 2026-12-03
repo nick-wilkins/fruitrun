@@ -47,7 +47,7 @@ import {
   forkSignTexture,
   gooTexture,
   holeTexture,
-  slabTexture,
+  hazardTexture,
   groundTexture,
   padTexture,
   roadTexture,
@@ -314,8 +314,23 @@ function solidRuns(course: Course, index: number): [number, number][] {
 /** How a picture lying flat on the road is drawn: over it, never fighting it for depth. */
 const DECAL = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
-/** How deep the road's slab is where holes go through it. */
-const SLAB = 2.6;
+/** How deep the road's deck is where holes go through it, and how round its bottom edges are. */
+const SLAB = 0.9;
+const ROUND = 0.3;
+/** How long the ordinary road's underside takes to rise to the deck's depth either side of a row of holes. */
+const TAPER = 5;
+/** Hazard stripes on the deck repeat this often per unit, along the road and across it alike. */
+const STRIPES = 0.7;
+
+/** A quarter round from straight down at (x, SLAB - ROUND) to flat along the bottom, bending towards `inward`. */
+function roundedFoot(x: number, inward: 1 | -1, tie: number): [number, number, number][] {
+  const points: [number, number, number][] = [];
+  for (let i = 0; i <= 5; i++) {
+    const a = (i / 5) * (Math.PI / 2);
+    points.push([x + inward * ROUND * (1 - Math.cos(a)), -SLAB + ROUND * (1 - Math.sin(a)), tie]);
+  }
+  return points;
+}
 
 /**
  * The rows of holes on a lane: where along the road the openings are, and where across it. Holes side by side make
@@ -351,7 +366,7 @@ function acrossWall(track: Track, s: number, outline: [number, number][]): Buffe
   const points = outline.flatMap(([x, y]) => new Vector3().copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, y).toArray());
   const wall = new BufferGeometry();
   wall.setAttribute('position', new Float32BufferAttribute(points, 3));
-  wall.setAttribute('uv', new Float32BufferAttribute(outline.flatMap(([x, y]) => [-y / SLAB, x * 0.1]), 2));
+  wall.setAttribute('uv', new Float32BufferAttribute(outline.flatMap(([x, y]) => [x * STRIPES, y * STRIPES]), 2));
   const index: number[] = [];
   for (let i = 1; i < outline.length - 1; i++) index.push(0, i, i + 1);
   wall.setIndex(index);
@@ -364,6 +379,38 @@ function without(runs: [number, number][], spans: { s0: number; s1: number }[]):
   let out = runs;
   for (const { s0, s1 } of spans) out = out.flatMap(([a, b]): [number, number][] => (s1 <= a || s0 >= b ? [[a, b]] : [...(s0 > a ? [[a, s0] as [number, number]] : []), ...(s1 < b ? [[s1, b] as [number, number]] : [])]));
   return out;
+}
+
+/**
+ * A surface swept from `sA` to `sB` whose cross-section changes smoothly from the outline `from` to `to` (each
+ * [across, up] points, the same number in each).
+ */
+function taper(track: Track, sA: number, sB: number, from: [number, number][], to: [number, number][]): BufferGeometry {
+  const f = makeFrame();
+  const steps = 8;
+  const positions: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps;
+    track.at(sA + (sB - sA) * k, f);
+    for (let j = 0; j < from.length; j++) {
+      const x = from[j][0] + (to[j][0] - from[j][0]) * k;
+      const y = from[j][1] + (to[j][1] - from[j][1]) * k;
+      positions.push(...new Vector3().copy(f.p).addScaledVector(f.r, x).addScaledVector(f.u, y).toArray());
+    }
+  }
+  const index: number[] = [];
+  const n = from.length;
+  for (let i = 0; i < steps; i++) {
+    for (let j = 0; j < n - 1; j++) {
+      const a = i * n + j;
+      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** Keep only the parts of `runs` that fall inside `within`. */
@@ -598,12 +645,10 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
   // Kerbs keep glowing at midnight so the edges of the road can always be seen.
   const kerbMaterial = trackMaterial(stripeTexture(theme.kerbA, theme.kerbB), Math.max(theme.glow, 0.5));
   const underMaterial = new MeshLambertMaterial({ color: theme.under, emissive: theme.under, emissiveIntensity: theme.glow * 0.9 });
-  // The slab round a hole carries some light of its own, so its cut faces read the same from any side.
-  // It is the same stuff as the road, a deck thick enough to see.
-  const slab = mix(theme.road, theme.under, 0.45);
-  const pitMaterial = new MeshLambertMaterial({ color: mix(slab, '#000000', 0.25), emissive: mix(slab, '#000000', 0.25), emissiveIntensity: 0.35, side: DoubleSide });
-  const slabMap = slabTexture(theme.road, slab);
-  const slabMaterial = new MeshLambertMaterial({ map: slabMap, emissive: '#ffffff', emissiveMap: slabMap, emissiveIntensity: 0.45, side: DoubleSide });
+  // The deck round a hole is striped like a hazard, and carries some light of its own so it reads from any side.
+  const stripes = hazardTexture();
+  const slabMaterial = new MeshLambertMaterial({ map: stripes, emissive: '#ffffff', emissiveMap: stripes, emissiveIntensity: 0.4, side: DoubleSide });
+  const capMaterial = new MeshLambertMaterial({ color: theme.under, emissive: theme.under, emissiveIntensity: theme.glow * 0.9, side: DoubleSide });
   course.lanes.forEach((lane, index) => {
     const track = lane.track;
     const half = track.half;
@@ -619,14 +664,19 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
         scene.add(new Mesh(extrude(track, [[-half, dip, -1], [half, dip, 1]], { s0, s1, vScale: 0.1 }), material));
         return;
       }
-      // Strips of road between the openings, each wearing its own part of the road's face, on a solid slab.
+      // Strips of road between the openings, each wearing its own part of the road's face, on a striped deck
+      // with rounded bottom edges: down the side of the opening, or the outside below the kerb, and under.
       const strip = (a: number, b: number) => {
         const [ta, tb] = [a === -half ? -1 : 0, b === half ? 1 : 0];
         scene.add(new Mesh(extrude(track, [[a, dip, ta], [b, dip, tb]], { s0, s1, vScale: 0.1, uAcross: true }), material));
-        // The slab's bottom, and its outer face below the kerb at an edge of the road.
-        scene.add(new Mesh(extrude(track, [[a === -half ? -half - 0.9 : a, -SLAB, ta], [b === half ? half + 0.9 : b, -SLAB, tb]], { s0, s1 }), pitMaterial));
-        if (a === -half) scene.add(new Mesh(extrude(track, [[-half - 0.9, -0.6, -1], [-half - 0.9, -SLAB, -1]], { s0, s1, vScale: 0.1 }), slabMaterial));
-        if (b === half) scene.add(new Mesh(extrude(track, [[half + 0.9, -0.6, 1], [half + 0.9, -SLAB, 1]], { s0, s1, vScale: 0.1 }), slabMaterial));
+        const [xa, xb] = [a === -half ? -half - 0.9 : a, b === half ? half + 0.9 : b];
+        const deck: [number, number, number][] = [
+          ...(b === half ? [] : [[xb, 0, tb] as [number, number, number]]),
+          ...roundedFoot(xb, -1, tb),
+          ...roundedFoot(xa, 1, ta).reverse(),
+          ...(a === -half ? [] : [[xa, 0, ta] as [number, number, number]]),
+        ];
+        scene.add(new Mesh(extrude(track, deck, { s0, s1, vScale: STRIPES, uScale: STRIPES, smooth: true }), slabMaterial));
       };
       let from = -half;
       for (const [x0, x1] of row.spans) {
@@ -642,11 +692,10 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
       const cuts = [...new Set([s0, ...(lane.from ? [] : marks).filter((m) => m > s0 && m < s1), ...rowCuts.filter((c) => c > s0 && c < s1), s1])].sort((a, b) => a - b);
       for (let i = 0; i < cuts.length - 1; i++) lay(cuts[i], cuts[i + 1], tinted((cuts[i] + cuts[i + 1]) / 2));
     }
-    // Each opening goes down through the whole slab, its cut faces showing the road's layers, open to the drop
-    // below. The slab is closed off across its full width at both ends of the row.
+    // Each opening goes down through the deck, open to the drop below. The deck is closed off across its full
+    // width at both ends of the row, and so is the hollow under the ordinary road beyond.
     for (const row of rows) {
       for (const [x0, x1] of row.spans) {
-        for (const x of [x0, x1]) scene.add(new Mesh(extrude(track, [[x, 0], [x, -SLAB]], { s0: row.s0, s1: row.s1, vScale: 0.1 }), slabMaterial));
         // Hazard stripes on the road all round the opening.
         const wide = x1 - x0 + HOLE_RIM * 2;
         const long = row.s1 - row.s0 + HOLE_RIM * 2;
@@ -658,9 +707,15 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
       for (const s of [row.s0, row.s1]) {
         // The face of the slab across the full width below the road, and in each opening the end wall from the
         // surface down, so the far end of a hole is as deep as its sides.
-        scene.add(new Mesh(acrossWall(track, s, [[-edge, -0.6], [edge, -0.6], [edge, -SLAB], [-edge, -SLAB]]), slabMaterial));
+        const face: [number, number][] = [...roundedFoot(edge, -1, 0).map(([x, y]): [number, number] => [x, y]), ...roundedFoot(-edge, 1, 0).reverse().map(([x, y]): [number, number] => [x, y])];
+        scene.add(new Mesh(acrossWall(track, s, face), slabMaterial));
         for (const [x0, x1] of row.spans) scene.add(new Mesh(acrossWall(track, s, [[x0, 0], [x1, 0], [x1, -0.6], [x0, -0.6]]), slabMaterial));
       }
+      // The ordinary road's underside rises to the deck's depth on the way into the row and drops again after it.
+      const hollow: [number, number][] = [[edge, -0.6], [half * 0.55, -1.5], [-half * 0.55, -1.5], [-edge, -0.6]];
+      const flat: [number, number][] = [[edge, -0.6], [half * 0.55, -SLAB], [-half * 0.55, -SLAB], [-edge, -0.6]];
+      scene.add(new Mesh(taper(track, row.s0 - TAPER, row.s0, hollow, flat), capMaterial));
+      scene.add(new Mesh(taper(track, row.s1, row.s1 + TAPER, flat, hollow), capMaterial));
     }
     const leftKerbs = clip(kerbRuns(course.lanes, index, -1), solid);
     const rightKerbs = clip(kerbRuns(course.lanes, index, 1), solid);
@@ -674,7 +729,7 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
     // there, that lip is left out too: on a banked stretch it would otherwise stick up through the other road.
     const within = (runs: [number, number][], s: number) => runs.some(([a, b]) => s >= a && s <= b);
     // Not under a row of holes: there it would close the drop off.
-    for (const [s0, s1] of without(solid, rows)) {
+    for (const [s0, s1] of without(solid, rows.map((row) => ({ s0: row.s0 - TAPER, s1: row.s1 + TAPER })))) {
       const cuts = [...new Set([s0, s1, ...[...leftKerbs, ...rightKerbs].flat().filter((c) => c > s0 && c < s1)])].sort((a, b) => a - b);
       for (let i = 0; i < cuts.length - 1; i++) {
         const middle = (cuts[i] + cuts[i + 1]) / 2;

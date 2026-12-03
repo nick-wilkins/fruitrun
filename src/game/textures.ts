@@ -130,22 +130,20 @@ export function holeTexture(across: number, along: number): Texture {
   return finish(el, false);
 }
 
-/**
- * The cut face of the road where a hole goes through it, from the surface (left of the picture) down to the
- * bottom of the slab (right): a band of road, a dark seam, then the body of the slab in layers.
- */
-export function slabTexture(road: string, under: string): Texture {
-  const [el, g] = canvas(256, 8);
-  const band = (from: number, to: number, color: string) => {
-    g.fillStyle = color;
-    g.fillRect(from * 256, 0, (to - from) * 256, 8);
-  };
-  band(0, 0.12, shade(road, -0.08));
-  band(0.12, 0.17, shade(under, -0.55));
-  band(0.17, 0.5, under);
-  band(0.5, 0.53, shade(under, -0.25));
-  band(0.53, 0.88, shade(under, -0.12));
-  band(0.88, 1, shade(under, -0.45));
+/** Yellow and black stripes at an angle, repeating every way, for the sides of the deck round a hole. */
+export function hazardTexture(): Texture {
+  const [el, g] = canvas(64, 64);
+  g.fillStyle = '#ffd23f';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#2a2018';
+  for (let x = -64; x < 128; x += 32) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + 16, 0);
+    g.lineTo(x + 80, 64);
+    g.lineTo(x + 64, 64);
+    g.fill();
+  }
   return finish(el);
 }
 

@@ -211,6 +211,8 @@ export interface ExtrudeOptions {
    * so a strip of road beside a hole wears the same part of the road texture as the whole road would there.
    */
   uAcross?: boolean;
+  /** Texture repeats per unit along the profile, rather than once over the whole of it. */
+  uScale?: number;
 }
 
 /**
@@ -233,7 +235,7 @@ export function extrude(track: Track, profile: ProfilePoint[], options: ExtrudeO
   for (let j = 1; j < profile.length; j++) {
     lengths.push(lengths[j - 1] + Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]));
   }
-  const total = lengths[lengths.length - 1] || 1;
+  const total = options.uScale ? 1 / options.uScale : lengths[lengths.length - 1] || 1;
 
   // Flat shading needs each profile edge to own its two corners.
   const columns: { point: ProfilePoint; u: number }[] = [];
