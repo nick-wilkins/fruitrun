@@ -656,12 +656,10 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
       }
       const edge = half + 0.9;
       for (const s of [row.s0, row.s1]) {
-        // The face of the slab across the road, below the kerbs, with the openings cut out of it.
-        let from = -edge;
-        for (const [x0, x1] of [...row.spans, [edge, edge] as [number, number]]) {
-          if (x0 > from) scene.add(new Mesh(acrossWall(track, s, [[from, from === -edge ? -0.6 : 0], [x0, x0 === edge ? -0.6 : 0], [x0, -SLAB], [from, -SLAB]]), slabMaterial));
-          from = x1;
-        }
+        // The face of the slab across the full width below the road, and in each opening the end wall from the
+        // surface down, so the far end of a hole is as deep as its sides.
+        scene.add(new Mesh(acrossWall(track, s, [[-edge, -0.6], [edge, -0.6], [edge, -SLAB], [-edge, -SLAB]]), slabMaterial));
+        for (const [x0, x1] of row.spans) scene.add(new Mesh(acrossWall(track, s, [[x0, 0], [x1, 0], [x1, -0.6], [x0, -0.6]]), slabMaterial));
       }
     }
     const leftKerbs = clip(kerbRuns(course.lanes, index, -1), solid);
