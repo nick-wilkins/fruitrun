@@ -113,5 +113,5 @@ Checked in a browser against `PORT=3999 npm start`: every page answers 200, an u
   still in review). Once 1.0.0 is approved and released, run `fastlane ios release` again to send 1.0.1 with build 11:
   run `bump` first only if build 11 has to be replaced.
 - Lesson: `ios release` treats a version waiting for review as editable. Check its state in App Store Connect first.
-- Google Play: after `android release`, check Publishing overview. 1.0.1 went to Changes in review (quick checks, then
-  review by itself); if it shows "Not yet sent for review", press Send changes for review.
+- Google Play: `android release` sends the update for review by itself. The dashboard can show "Not yet sent for
+  review" for a few minutes while Play runs its quick checks; Publishing overview shows it under Changes in review.
