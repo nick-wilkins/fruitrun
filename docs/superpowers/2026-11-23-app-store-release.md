@@ -101,3 +101,15 @@ Checked in a browser against `PORT=3999 npm start`: every page answers 200, an u
 - PASS: build 10 (1.0.0) uploaded to TestFlight with `fastlane ios beta`. It has the fixes, the page links and no
   tester's switch.
 - NOT RUN on a device: the Privacy and Help buttons opening Safari from the Grown-ups screen.
+
+## 1.0.1 (2026-12-03)
+
+- `fastlane bump version:1.0.1`: iOS build 11, Android versionCode 2.
+- PASS `fastlane android beta status:completed`, then `android release submit:false` and `android release`: 1.0.1 (2)
+  promoted to production with the release notes (`metadata/android/en-GB/changelogs/2.txt`; the release lane now
+  sends changelogs).
+- FAIL `fastlane ios release`: 1.0.0 was still Waiting for Review. Build 11 uploaded and is VALID, but deliver renamed
+  the version in review to 1.0.1 and Apple refused to swap its build. The version was renamed back to 1.0.0 (build 10,
+  still in review). Once 1.0.0 is approved and released, run `fastlane ios release` again to send 1.0.1 with build 11:
+  run `bump` first only if build 11 has to be replaced.
+- Lesson: `ios release` treats a version waiting for review as editable. Check its state in App Store Connect first.

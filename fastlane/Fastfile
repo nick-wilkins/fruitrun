@@ -201,12 +201,13 @@ platform :android do
       track_promote_release_status: options[:status] || 'completed',
       version_code: File.read(GRADLE)[/versionCode (\d+)/, 1].to_i,
       validate_only: options[:submit].to_s == 'false',
+      # The release notes for the build go with it: fastlane/metadata/android/<language>/changelogs/<versionCode>.txt.
+      metadata_path: PLAY_LISTING,
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_metadata: true,
       skip_upload_images: true,
-      skip_upload_screenshots: true,
-      skip_upload_changelogs: true
+      skip_upload_screenshots: true
     )
   end
 end
