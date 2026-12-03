@@ -699,7 +699,9 @@ function addTrack(scene: Scene, course: Course, theme: Theme): void {
         // Hazard stripes on the road all round the opening.
         const wide = x1 - x0 + HOLE_RIM * 2;
         const long = row.s1 - row.s0 + HOLE_RIM * 2;
-        const rim = new Mesh(new PlaneGeometry(wide, long), new MeshBasicMaterial({ map: holeTexture(HOLE_RIM / wide, HOLE_RIM / long), ...DECAL }));
+        // The stripes reach a little over the edge of the opening, so no sliver of road shows between them and the wall.
+        const lip = HOLE_RIM + 0.12;
+        const rim = new Mesh(new PlaneGeometry(wide, long), new MeshBasicMaterial({ map: holeTexture(lip / wide, lip / long), ...DECAL }));
         place(rim, lying(track, (row.s0 + row.s1) / 2, (x0 + x1) / 2, 0.05));
         scene.add(rim);
       }
