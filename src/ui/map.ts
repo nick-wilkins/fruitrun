@@ -32,7 +32,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
   const leadsOn = LEVELS.some((l) => l.after.includes(level.n));
   const targets = el('div.targets');
   starTimesFor(level).forEach((limit, i) => {
-    targets.append(el('div.target', {}, stars(5 - i, 5), el('span', {}, `under ${formatTime(limit).slice(0, -2)}`)));
+    targets.append(el('div.target', {}, stars(5 - i, 5), el('span', {}, `under ${formatTime(limit).replace(/\.0$/, '')}`)));
   });
   const play = el(
     'button.btn.green.big',

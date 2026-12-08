@@ -316,7 +316,7 @@ export type StarTimes = [number, number, number, number];
 const built = new Map<string, { course: Course; starTimes: StarTimes; handsFree: { smart: number; ace: number } }>();
 
 /** Five-star times set by hand where the worked-out one proved too tight to be fun. */
-export const FIVE_STARS: Partial<Record<string, number>> = { 'level-31': 54 };
+export const FIVE_STARS: Partial<Record<string, number>> = { 'level-14': 55.5, 'level-31': 54 };
 
 /**
  * Star times come from playing the course hands-free three ways: never steering, a careful player's line, and an
