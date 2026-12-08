@@ -42,7 +42,6 @@ h1,
 h2,
 h3,
 .lead,
-.soon,
 .num,
 .ages,
 .foot nav {
@@ -132,7 +131,10 @@ h2 {
 }
 
 .get {
-  display: inline-block;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem 1rem;
 }
 
 .badge {
@@ -143,30 +145,16 @@ h2 {
 }
 
 .badge img {
-  width: 13rem;
+  display: block;
+  width: auto;
+  height: 4rem;
 }
 
 a.badge:hover {
   transform: scale(1.06) rotate(-1.5deg);
 }
 
-.soon {
-  margin: 0.5rem 0 0;
-  display: inline-block;
-  padding: 0.2em 0.9em;
-  border-radius: 99rem;
-  background: var(--orange);
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.95rem;
-  box-shadow: 0 0.2rem 0 #c2540a;
-}
 
-.get .soon {
-  display: block;
-  width: fit-content;
-  margin-inline: auto;
-}
 
 main > section {
   padding: clamp(3rem, 8vw, 5.5rem) 1.2rem;

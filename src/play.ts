@@ -181,7 +181,17 @@ function home(note = ''): void {
             el('button.btn.green.big', { onclick: () => void go() }, mine === null ? '▶ Go!' : '▶ Race again'),
         none || known === null ? null : el('p.daily-left', {}, known === 1 ? 'Last go today!' : `${known} goes left today`),
         note ? el('p.daily-wait', {}, note) : null,
-        el('p.daily-more', {}, 'This is one of 68 tracks. The whole game is coming soon to iPhone and iPad. ', el('a', { href: '/' }, 'See what is in it')),
+        el(
+          'p.daily-more',
+          {},
+          'This is one of 68 tracks. Get the whole game on the ',
+          el('a', { href: 'https://apps.apple.com/app/id6836531016' }, 'App Store'),
+          ' or ',
+          el('a', { href: 'https://play.google.com/store/apps/details?id=com.smoothiescramble.app' }, 'Google Play'),
+          ', or ',
+          el('a', { href: '/' }, 'see what is in it'),
+          '.',
+        ),
       ),
     ),
   );
