@@ -109,17 +109,23 @@ platform :ios do
     upload_to_app_store(**listing, skip_binary_upload: true, skip_metadata: options[:words].to_s == 'false', overwrite_screenshots: true, submit_for_review: false)
   end
 
-  desc 'Build, upload and submit for review. submit:false uploads without submitting'
+  desc 'Build, upload and submit for review. submit:false uploads without submitting. build:11 submits a build already uploaded instead of making one'
   lane :release do |options|
-    build_web
-    build_ios
+    binary =
+      if options[:build]
+        { build_number: options[:build].to_s, skip_binary_upload: true }
+      else
+        build_web
+        build_ios
+        { ipa: lane_context[SharedValues::IPA_OUTPUT_PATH] }
+      end
     upload_to_app_store(
       **listing,
-      ipa: lane_context[SharedValues::IPA_OUTPUT_PATH],
+      **binary,
       skip_screenshots: true,
       submit_for_review: options[:submit].to_s != 'false',
-      # Approved builds wait for a button press in App Store Connect rather than going on sale by themselves.
-      automatic_release: false,
+      # Approved builds go on sale by themselves.
+      automatic_release: true,
       submission_information: {
         add_id_info_uses_idfa: false,
         export_compliance_uses_encryption: false,

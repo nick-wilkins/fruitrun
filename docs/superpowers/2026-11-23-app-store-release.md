@@ -110,10 +110,13 @@ Checked in a browser against `PORT=3999 npm start`: every page answers 200, an u
   sends changelogs).
 - FAIL `fastlane ios release`: 1.0.0 was still Waiting for Review. Build 11 uploaded and is VALID, but deliver renamed
   the version in review to 1.0.1 and Apple refused to swap its build. The version was renamed back to 1.0.0 (build 10,
-  still in review). Once 1.0.0 is approved and released, run `fastlane ios release` again to send 1.0.1 with build 11:
-  run `bump` first only if build 11 has to be replaced.
+  still in review). Once 1.0.0 was live, 1.0.1 went with the build already uploaded (below).
 - Lesson: `ios release` treats a version waiting for review as editable. Check its state in App Store Connect first.
 - Google Play 1.0.0 had not gone live either: it was still in review (the 177 countries and rest of world were in
   Changes in review alongside it). 1.0.1 replaced it on production, so 1.0.1 is the first public Android release.
 - Google Play: `android release` sends the update for review by itself. The dashboard can show "Not yet sent for
   review" for a few minutes while Play runs its quick checks; Publishing overview shows it under Changes in review.
+- PASS (2026-12-08) `fastlane ios release build:11`: 1.0.0 was Ready for Sale. The lane's new `build:` option submits a
+  build already uploaded (re-uploading build 11 would be refused as a duplicate). 1.0.1 (11) is Waiting for Review with
+  release type After Approval.
+- `ios release` now sets automatic release: an approved version goes on sale by itself, with no button press.
