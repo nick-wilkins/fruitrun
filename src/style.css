@@ -966,10 +966,30 @@ body::before {
 }
 
 .results {
+  display: flex;
+  flex-direction: column;
   width: 33em;
-  max-height: 92vh;
+  /* Room above for the banner, which hangs 5.2em over the top, and below for Pip. */
+  margin: 5.2em 0 1em;
+  max-height: calc(100% - 6.4em);
   padding-top: 4.2em;
   font-size: 0.86em;
+}
+
+.results > * {
+  flex: none;
+}
+
+.results > .results-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.results-body::-webkit-scrollbar {
+  display: none;
 }
 
 .results .banner {
@@ -3390,6 +3410,8 @@ input.name {
 
 /* No banner sits on top of this card, so it needs none of the room one takes. */
 .card.results:has(.raced-title) {
+  margin-top: 0;
+  max-height: calc(100% - 1.2em);
   padding-top: 1.2em;
 }
 
@@ -4146,6 +4168,92 @@ input.name {
 /* A race keeps its gauges clear of them too. */
 .hud {
   inset: var(--st) var(--sr) var(--sb) var(--sl);
+}
+
+/* A dialog over the race still dims the whole screen, notch and home bar included, but sits clear of them. */
+.hud > .modal {
+  inset: calc(-1 * var(--st)) calc(-1 * var(--sr)) calc(-1 * var(--sb)) calc(-1 * var(--sl));
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+}
+
+/* The fruit won keeps to one line and shrinks to fit; extras keep to one line and slide sideways. */
+.results .loot {
+  flex-wrap: nowrap;
+}
+
+.results .loot img {
+  flex: 0 1 3.4em;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.results .extras {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding: 0.2em 0.4em 0.3em;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.results .extras::-webkit-scrollbar {
+  display: none;
+}
+
+/* Centred while they fit; from the first one when they slide. */
+.results .extras > :first-child {
+  margin-left: auto;
+}
+
+.results .extras > :last-child {
+  margin-right: auto;
+}
+
+.results .extra {
+  flex: none;
+}
+
+/*
+ * A phone held sideways is short. The results card gets wider instead: what was won on the left, awards and
+ * extras on the right.
+ */
+@media (max-height: 560px) {
+  .results {
+    width: 62em;
+    padding-bottom: 0.9em;
+  }
+
+  .results .feat {
+    font-size: 0.74em;
+    white-space: nowrap;
+  }
+
+  .results .extra {
+    width: 2.4em;
+    height: 2.4em;
+  }
+
+  .results-body {
+    display: flex;
+    align-items: center;
+    gap: 1.2em;
+  }
+
+  .results-won {
+    flex: 1 1 55%;
+    min-width: 0;
+  }
+
+  .results-more {
+    flex: 1 1 45%;
+    min-width: 0;
+  }
+
+  .results-more:empty {
+    display: none;
+  }
 }
 
 @media (max-width: 950px) {
