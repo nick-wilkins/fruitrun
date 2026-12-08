@@ -16,7 +16,9 @@ export function goToLevel(app: App, level: Level): void {
 const day = (on: string) => (on ? new Date(`${on}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 
 /** The player's five best times on a level and their friends' times, quickest first. */
-export function leaderboard(app: App, level: Level): HTMLElement {
+export function leaderboard(app: App, level: Level, changed = false): HTMLElement {
+  // After a friend is removed the track card behind is out of date: closing opens it afresh.
+  const close = () => (changed ? goToLevel(app, level) : board.remove());
   const record = app.save.levels[level.id];
   const mine = record && sameCourse(level, record.courses) ? (record.times ?? [{ time: record.time, on: '' }]) : [];
   const rows = [
@@ -25,7 +27,7 @@ export function leaderboard(app: App, level: Level): HTMLElement {
   ].sort((a, b) => a.time - b.time);
   const board = el(
     'div.modal',
-    { onclick: (e: MouseEvent) => e.target === e.currentTarget && board.remove() },
+    { onclick: (e: MouseEvent) => e.target === e.currentTarget && close() },
     el(
       'div.card.small.times',
       {},
@@ -41,7 +43,7 @@ export function leaderboard(app: App, level: Level): HTMLElement {
               sfx.tap();
               removeFriendTime(app.save, level, row.who);
               app.persist();
-              board.replaceWith(leaderboard(app, level));
+              board.replaceWith(leaderboard(app, level, true));
             });
           return el(`div.time-row${i === 0 ? '.top' : ''}${row.friend ? '.friend' : ''}`, {}, el('b', {}, `${i + 1}`), el('span', {}, formatTime(row.time, true)), el('em', {}, row.friend ? row.who : row.note ? `You · ${row.note}` : 'You'), remove);
         }),
@@ -52,7 +54,7 @@ export function leaderboard(app: App, level: Level): HTMLElement {
         mine.length ? el('button.btn.blue.small', { onclick: () => board.append(shareCard(level, mine[0].time)) }, '📤 Share my time') : null,
         el('button.btn.green.small', { onclick: () => board.append(addCodeCard(app, level)) }, "➕ Add a friend's time"),
       ),
-      el('button.btn.purple', { onclick: () => board.remove() }, 'Close'),
+      el('button.btn.purple', { onclick: close }, 'Close'),
     ),
   );
   return board;
@@ -111,6 +113,7 @@ export function addCodeCard(app: App, here?: Level): HTMLElement {
   const addButton = el('button.btn.green', {}, 'Add');
   const keep = (level: Level, time: number, courses: number) => {
     const added = addFriendTime(app.save, level, nameBox.value, time, courses);
+    if (!added) return tell(`Your leaderboard for ${level.name} is full of quicker friends! Remove one to make room.`);
     app.persist();
     app.toast(`Added ${added.name}'s time on ${level.name}!`);
     goToLevel(app, level);
@@ -124,9 +127,13 @@ export function addCodeCard(app: App, here?: Level): HTMLElement {
     if (!nameBox.value.trim()) return tell('Who is it from? Type their name.');
     if (check.kind === 'elsewhere') {
       if (!check.open) return tell(`That's for ${place(check.level)}, not this track. You haven't got there yet!`);
-      const found = checkFriendCode(app.save, codeBox.value);
       const go = el('button.btn.blue', {}, 'Take me there ▶');
-      onTap(go, () => found.kind === 'ok' && keep(found.level, found.time, found.courses));
+      // Read the box again: it may have been changed since this was offered.
+      onTap(go, () => {
+        const found = checkFriendCode(app.save, codeBox.value);
+        if (found.kind === 'ok' && nameBox.value.trim()) keep(found.level, found.time, found.courses);
+        else addButton.click();
+      });
       return tell(`That's for ${place(check.level)}, not this track.`, go);
     }
     sfx.tap();

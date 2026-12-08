@@ -42,6 +42,7 @@ const check = (payload: number) => Math.imul(payload ^ 0x5bd1e995, 0x27d4eb2d) >
 
 /** The code a friend types in to see this time: 8 characters, as 7K2M-QX4D. */
 export function friendCode(level: Level, time: number, courses = COURSES): string {
+  // 16 bits hold up to 655.35 seconds, far past the longest track.
   const hundredths = Math.min(0xffff, Math.floor(time * 100 + 1e-6));
   // 2 bits of version, 7 of track, 5 of layout and 16 of time: 30 bits, then 10 of check, 40 in all.
   const payload = ((VERSION * 128 + level.n) * 32 + (courses & 31)) * 65536 + hundredths;
@@ -104,11 +105,14 @@ export function checkFriendCode(save: Save, text: string, here?: Level): CodeChe
 const kept = (save: Save, level: Level): FriendTime[] => (Array.isArray(save.friends?.[level.id]) ? save.friends[level.id] : []);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** Keep a friend's time on a track, in place of any time already kept under that name. */
-export function addFriendTime(save: Save, level: Level, name: string, time: number, courses: number): FriendTime {
+/** Keep a friend's time on a track, in place of any time kept under that name. Null if the list is full of quicker times. */
+export function addFriendTime(save: Save, level: Level, name: string, time: number, courses: number): FriendTime | null {
   const added = { name: name.trim() ? cleanName(name, 0) : 'Friend', time, courses };
-  const others = kept(save, level).filter((friend) => !same(friend.name, added.name));
-  save.friends = { ...save.friends, [level.id]: [...others, added].sort((a, b) => a.time - b.time).slice(0, MOST) };
+  // Times from an old layout are never shown again, so they give up their places first.
+  const others = kept(save, level).filter((friend) => !same(friend.name, added.name) && sameCourse(level, friend.courses));
+  const list = [...others, added].sort((a, b) => a.time - b.time).slice(0, MOST);
+  if (!list.includes(added)) return null;
+  save.friends = { ...save.friends, [level.id]: list };
   return added;
 }
 

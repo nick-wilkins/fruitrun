@@ -33,7 +33,7 @@ export interface Sip {
 
 const HISTORY = 12;
 
-/** Bump when courses are re-laid, so best times set on the old layouts stop counting against the new ones. */
+/** Bump when courses are re-laid, so best times set on the old layouts stop counting against the new ones. Friend codes hold it in 5 bits: past 31 they need a new version. */
 export const COURSES = 5;
 /** The COURSES each world was last re-laid at: times and ghosts kept on a world since then still count. */
 const LAID = [4, 4, 5];

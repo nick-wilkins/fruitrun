@@ -77,3 +77,43 @@ Recorded below with PASS or FAIL: `npm test`, `npx tsc --noEmit`, `npm run build
 at 667 by 375 with sound off.
 
 ## Results
+Commits `8ae8331` (hundredths, keep on finish), `09c8cb1` (codes), `21397db` (screens).
+
+- RED `tests/progress.test.ts` keepOnFinish: `keepOnFinish is not a function`; GREEN 24 passed.
+- RED `tests/friends.test.ts`: cannot find `../src/core/friends`; GREEN 11 passed.
+- PASS `npm test`: 18 files, 1038 tests. PASS `npx tsc --noEmit`. PASS `npm run build`.
+- Runtime, Chrome at 667 by 375, sound off, throwaway player "Tester" in its own browser profile:
+  - PASS level 1 finished hands-free in 0:41.86: before any button the stored roster held the level (4 stars,
+    one time) and the ghost entry was written; the inventory was still empty. Retry kept the time.
+  - PASS results card shows 0:41.86 and "Your time and stars are saved. The fruit is only kept if you blend."
+  - PASS adding codes on Apple Orchard's leaderboard: a mistyped code said it doesn't look right; a Blossom Village
+    code named "Lime Stall in Blossom Village" and not reached; a Banana Bend code said another track with
+    "Take me there"; no name asked for one; with "Sam" it was kept (0:40.12), toasted, and the card reopened.
+  - PASS leaderboard: Sam 0:40.12 first in green with a remove button, then You 0:41.86 with the day.
+  - PASS share: the code shown large; "Send it" asked the grown-up sum; after it, the message and Share button.
+  - PASS a solo run showed "Beat Sam: 0:40.12" under the clock; the results said "Sam is still 1.74s ahead" and
+    the card fitted. Blend then added the 4 apples.
+- Changed after a look: the track card's row of pills overflowed with a fourth ("Friend"), so adding a friend's
+  time is on the card only before the track has a time, and in the leaderboard after. Codes are stirred so those
+  for neighbouring tracks and times look unlike each other.
+- Not checked: the share sheet itself on a device; the on-screen keyboard over the add dialog on a phone. The
+  website's `site/play/` build was not rebuilt (its race order would show hundredths once it is).
+
+## Review
+
+`/code-review medium` over `bfbb816..21397db`, 7 findings:
+
+- Fixed: a full list of 12 friends' times could silently drop a new one, and hidden old-layout times held places.
+  Old-layout times now give up their places first; a time too slow to make the list says so. RED/GREEN:
+  `expected [] to deeply equal [ 'Sam' ]`, then 12 passed.
+- Fixed: Keep and blend (and Cup points) replaced the save with the draft, undoing a sound switch made on the
+  results card. They now add only the draft's inventory to the save as it is.
+- Fixed: "Take me there" read the code once when offered; it now reads the box when tapped.
+- Fixed: a card whose own times are on an old layout had no way to add a friend's time.
+- Fixed: removing a friend left the card behind out of date; closing the leaderboard now reopens the card.
+- Fixed: the 5-bit layout and 16-bit time limits are noted beside `COURSES` and in the code.
+- Not changed: an ingredient picked up counts as seen in the Book even if the run is retried. The save calls
+  `seen` "every ingredient ever collected, whether or not any are left", which a retried run still did.
+- PASS `npm test` 1039, `npx tsc --noEmit`. Runtime, same browser setup: switching sound on after level 2's finish
+  survived Keep and blend, which added the bananas and left apples alone; removing Sam and closing reopened the
+  track card with Sam gone.

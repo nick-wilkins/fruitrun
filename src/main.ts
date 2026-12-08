@@ -226,14 +226,14 @@ const app: App = {
         blend: () => {
           // The rest of the run was kept at the line: blending adds the fruit it won.
           if (draft) {
-            app.save = draft;
+            app.save = { ...app.save, inventory: draft.inventory };
             app.persist();
           }
           app.show('blender');
         },
         next: () => {
           if (!draft || !order) return;
-          app.save = draft;
+          app.save = { ...app.save, inventory: draft.inventory };
           app.cupResult = scoreCupRace(app.save, order);
           app.persist();
           app.show('cuptable');

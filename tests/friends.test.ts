@@ -81,6 +81,16 @@ describe('friend times', () => {
     expect(friendTimes(save, first).map((f) => f.name)).toEqual(['sam']);
   });
 
+  it('make room by dropping times from an old layout, and say when a new time is too slow to keep', () => {
+    const save = newSave();
+    for (let i = 0; i < 12; i++) addFriendTime(save, first, `Old ${i}`, 40 + i, 0);
+    expect(addFriendTime(save, first, 'Sam', 60, COURSES)?.name).toBe('Sam');
+    expect(friendTimes(save, first).map((f) => f.name)).toEqual(['Sam']);
+    for (let i = 0; i < 11; i++) addFriendTime(save, first, `New ${i}`, 40 + i, COURSES);
+    expect(addFriendTime(save, first, 'Slow', 99, COURSES)).toBeNull();
+    expect(friendTimes(save, first)).toHaveLength(12);
+  });
+
   it('are not shown once the track has been re-laid since', () => {
     const save = newSave();
     addFriendTime(save, first, 'Sam', 50, 0);

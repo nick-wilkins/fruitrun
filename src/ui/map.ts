@@ -124,7 +124,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
       card.append(leaderboard(app, level));
     });
   }
-  // Once there is a time here the leaderboard holds this; before, the card does.
+  // Once there is a leaderboard it holds this; before, the card does.
   const addFriend = el('button.best-time.add-friend', { ariaLabel: "Add a friend's time" }, "➕ Add a friend's time");
   onTap(addFriend, () => {
     sfx.tap();
@@ -170,7 +170,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
       el('div.kicker', {}, `${WORLDS[level.world].name} · Level ${level.label}`),
       el('h2', {}, level.name),
       record ? el('div.best', {}, stars(record.stars), best, ghost) : el('p', {}, `Roll fast to win up to ${countOf(5, fruit.name)}!`),
-      record ? null : el('div.best', {}, best, addFriend),
+      record && best ? null : el('div.best', {}, best, addFriend),
       record && (racesUnlocked() || record.races) ? raceMedals(record.races, DIFFICULTIES.filter(({ id }) => id !== 'legendary' || legendaryOpen(record))) : null,
       fresh.length ? el('p.new-here', {}, el('b', {}, 'New here: '), fresh.join(', ')) : null,
       leadsOn ? el('p.need', {}, `Get ${level.need} stars here to open the next level`, stars(level.need, level.need)) : null,
