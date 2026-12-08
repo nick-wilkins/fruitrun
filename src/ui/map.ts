@@ -114,7 +114,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
   }
   // The best time opens the list of the five best, with the day each was set.
   const times = sameCourse(level, record?.courses) ? (record.times ?? [{ time: record.time, on: '' }]) : [];
-  const best = times.length ? el('button.best-time', { ariaLabel: 'Best times' }, `Best ${formatTime(times[0].time)}`, el('i', {}, '▾')) : null;
+  const best = times.length ? el('button.best-time', { ariaLabel: 'Best times' }, `Best ${formatTime(times[0].time, true)}`, el('i', {}, '▾')) : null;
   if (best) {
     onTap(best, () => {
       sfx.tap();
@@ -127,7 +127,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
           {},
           el('h2', {}, 'Best times'),
           el('div.kicker', {}, `${level.name}${app.player ? ` · ${app.player.name}` : ''}`),
-          ...times.map((t, i) => el(`div.time-row${i === 0 ? '.top' : ''}`, {}, el('b', {}, `${i + 1}`), el('span', {}, formatTime(t.time)), el('em', {}, day(t.on)))),
+          ...times.map((t, i) => el(`div.time-row${i === 0 ? '.top' : ''}`, {}, el('b', {}, `${i + 1}`), el('span', {}, formatTime(t.time, true)), el('em', {}, day(t.on)))),
           el('button.btn.purple', {}, 'Close'),
         ),
       );

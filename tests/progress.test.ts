@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blend, completeLevel, isUnlocked, newSave, readSave, starsForTime, superBlenderOpen, swept, type Save } from '../src/core/progress';
+import { blend, completeLevel, isUnlocked, keepOnFinish, newSave, readSave, starsForTime, superBlenderOpen, swept, type Save } from '../src/core/progress';
 import { LEVELS, levelByNumber } from '../src/data/levels';
 import { starTimesFor } from '../src/game/courses';
 
@@ -242,5 +242,21 @@ describe('race records', () => {
     completeLevel(save, level, 50, [], undefined, 1, 'hard');
     expect(swept(save.levels[level.id])).toBe(true);
     expect(save.stats.sweeps).toBe(1);
+  });
+});
+
+describe('keepOnFinish', () => {
+  it('keeps the time, stars and opened levels of a finished run, but not the fruit it won', () => {
+    const before = newSave();
+    before.inventory.chia = 3;
+    const draft = structuredClone(before);
+    completeLevel(draft, level, starTimes[0] - 1, ['chia', 'honey']);
+    const kept = keepOnFinish(before, draft);
+    expect(kept.levels[level.id].stars).toBe(5);
+    expect(kept.levels[level.id].times).toHaveLength(1);
+    expect(isUnlocked(kept, LEVELS[1])).toBe(true);
+    expect(kept.inventory).toEqual({ chia: 3 });
+    // Blending after keeping still adds the fruit: the draft has everything.
+    expect(draft.inventory[level.fruit]).toBe(5);
   });
 });

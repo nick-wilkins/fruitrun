@@ -3,7 +3,7 @@ import { musicFor, setMuted, startMusic, unlockAudio } from './audio';
 import { asset } from './ui/dom';
 import { CUP_RACES, cupById, scoreCupRace, startCup, type Cup } from './core/cups';
 import { addPlayer, loadRoster, playing, removePlayer, storeRoster, type Roster } from './core/players';
-import { completeLevel, isUnlocked, keepSavesIn, newSave, type RunResult, type Save } from './core/progress';
+import { completeLevel, isUnlocked, keepOnFinish, keepSavesIn, newSave, type RunResult, type Save } from './core/progress';
 import { catchUp, Party } from './core/nearby';
 import { canRace, canStartGame, racesUnlocked, rivalsFor, SEATS, type Difficulty, type Finisher } from './core/race';
 import { CLOSED, settle, shopNow, stock } from './core/shop';
@@ -222,11 +222,10 @@ const app: App = {
           app.show(together ? 'party' : cup ? 'cups' : 'map');
         },
         blend: () => {
+          // The rest of the run was kept at the line: blending adds the fruit it won.
           if (draft) {
             app.save = draft;
             app.persist();
-            // A new best time is the run to chase from now on.
-            if (trace && app.player && !unread) ghostStore.set(app.player.id, level.id, trace);
           }
           app.show('blender');
         },
@@ -235,7 +234,6 @@ const app: App = {
           app.save = draft;
           app.cupResult = scoreCupRace(app.save, order);
           app.persist();
-          if (trace && app.player && !unread) ghostStore.set(app.player.id, level.id, trace);
           app.show('cuptable');
         },
         muted: () => app.save.muted,
@@ -257,7 +255,6 @@ const app: App = {
     let result: RunResult | null = null;
     let draft: Save | null = null;
     let order: Finisher[] | undefined;
-    let trace: string | null = null;
     let raced = 0;
     const struck: number[] = [];
     // Marble Roll plays in the dark and on the hardest levels; everywhere else the playlist carries on.
@@ -277,11 +274,16 @@ const app: App = {
             party.finished(time);
             return hud.finished();
           }
-          // Work the result out on a copy of the save. Nothing is kept unless the player chooses to blend:
-          // retrying throws the whole run away, fruit, stars, podium place and all.
-          draft = structuredClone(app.save);
+          // The time, stars, place and anything opened are kept at the line, so retrying or leaving loses none
+          // of them. The fruit and ingredients won wait in the draft until the player blends.
+          const before = app.save;
+          draft = structuredClone(before);
           result = completeLevel(draft, level, time, bonuses, feats, place ?? undefined, race);
-          trace = result.newBest ? (run?.trace() ?? null) : null;
+          app.save = keepOnFinish(before, draft);
+          app.persist();
+          // A new best time is the run to chase from now on.
+          const trace = result.newBest ? run?.trace() : null;
+          if (trace && app.player && !unread) ghostStore.set(app.player.id, level.id, trace);
           hud.finished();
         },
         // What this player smashes is gone from friends' roads too.

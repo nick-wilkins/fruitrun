@@ -31,10 +31,13 @@ export function raceMedals(races: Partial<Record<string, number>> | undefined, d
   return row;
 }
 
-export function formatTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const tenths = Math.floor((seconds - whole) * 10);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}.${tenths}`;
+export function formatTime(seconds: number, hundredths = false): string {
+  // Cut, not rounded, the way a race clock reads; the nudge keeps 41.87 from reading as 41.86 in floating point.
+  const parts = Math.floor(seconds * (hundredths ? 100 : 10) + 1e-6);
+  const per = hundredths ? 100 : 10;
+  const whole = Math.floor(parts / per);
+  const rest = String(parts % per).padStart(hundredths ? 2 : 1, '0');
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}.${rest}`;
 }
 
 export function stars(filled: number, total = 5): HTMLElement {

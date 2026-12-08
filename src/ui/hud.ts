@@ -52,7 +52,7 @@ function orderTable(order: Finisher[]): HTMLElement {
     {},
     ...order.map((row, i) => {
       const home = Number.isFinite(row.time);
-      return el(`div.race-row${row.you ? '.you' : ''}`, {}, el('b', {}, home ? ORDINAL[i + 1] : '…'), el('i', { style: `background:${row.color}` }), el('span', {}, row.name), el('em', {}, home ? formatTime(row.time) : 'still racing'));
+      return el(`div.race-row${row.you ? '.you' : ''}`, {}, el('b', {}, home ? ORDINAL[i + 1] : '…'), el('i', { style: `background:${row.color}` }), el('span', {}, row.name), el('em', {}, home ? formatTime(row.time, true) : 'still racing'));
     }),
   );
 }
@@ -204,7 +204,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
           'raced',
           el('h2.raced-title', {}, '🏁 Finished!'),
           el('div.pip-cheer', { innerHTML: pipSvg('cheer', friends?.color) }),
-          el('div.time', {}, formatTime(time)),
+          el('div.time', {}, formatTime(time, true)),
           orderTable(order),
           racedFoot,
         ),
@@ -255,7 +255,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
           order ? 'raced' : '',
           el('img.banner', { src: asset('assets/ui/level-complete.png'), alt: 'Level complete!' }),
           el('div.pip-cheer', { innerHTML: pipSvg('cheer') }),
-          el('div.time', {}, formatTime(result.time), result.newBest && !result.firstClear ? el('span.new-best', {}, 'New best!') : result.rank > 1 ? el('span.new-best.ranked', {}, `Your ${['', '', '2nd', '3rd', '4th', '5th'][result.rank]} best`) : null),
+          el('div.time', {}, formatTime(result.time, true), result.newBest && !result.firstClear ? el('span.new-best', {}, 'New best!') : result.rank > 1 ? el('span.new-best.ranked', {}, `Your ${['', '', '2nd', '3rd', '4th', '5th'][result.rank]} best`) : null),
           // The middle scrolls if a short screen still cannot fit it, so the banner and buttons always show.
           el(
             'div.results-body',
@@ -280,7 +280,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
                 el('button.btn.orange', { onclick: () => handlers.restart() }, '↻ Retry'),
                 el('button.btn.green.big', { onclick: () => handlers.blend() }, 'Keep and blend ▶'),
               ),
-          cup ? null : el('p.retry-note', {}, 'Retry starts the level again. This run\'s fruit and stars are only kept if you blend.'),
+          cup ? null : el('p.retry-note', {}, 'Your time and stars are saved. The fruit is only kept if you blend.'),
       );
       root.append(card);
       const icons = starRow.querySelectorAll('img');

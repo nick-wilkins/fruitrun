@@ -233,7 +233,7 @@ function records(app: App): HTMLElement {
           el('img', { src: asset(ingredient(level.fruit).img), alt: '' }),
           el('span', {}, `${level.label}. ${level.name}`),
           stars(record.stars),
-          el('b', {}, sameCourse(level, record.courses) ? formatTime(record.time) : '-'),
+          el('b', {}, sameCourse(level, record.courses) ? formatTime(record.time, true) : '-'),
           racing ? raceMedals(record.races, DIFFICULTIES.filter(({ id }) => id !== 'legendary' || legendaryOpen(record))) : null,
         ),
       );

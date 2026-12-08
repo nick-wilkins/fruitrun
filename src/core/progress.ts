@@ -297,6 +297,11 @@ export function completeLevel(save: Save, level: Level, seconds: number, bonuses
   };
 }
 
+/** What is kept the moment the line is crossed: everything the run did except the fruit and ingredients it won, which wait for the blender. */
+export function keepOnFinish(before: Save, after: Save): Save {
+  return { ...structuredClone(after), inventory: structuredClone(before.inventory) };
+}
+
 /** The super blender stands at the end of the side path on the first map: finish that path to use it. */
 export function superBlenderOpen(save: Save): boolean {
   return Boolean(save.levels['level-14']);
