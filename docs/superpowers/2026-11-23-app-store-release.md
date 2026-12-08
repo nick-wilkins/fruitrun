@@ -120,3 +120,16 @@ Checked in a browser against `PORT=3999 npm start`: every page answers 200, an u
   build already uploaded (re-uploading build 11 would be refused as a duplicate). 1.0.1 (11) is Waiting for Review with
   release type After Approval.
 - `ios release` now sets automatic release: an approved version goes on sale by itself, with no button press.
+
+## 1.0.2 (2026-12-08)
+
+The results card fits a phone (`2329afd`) and Plum Path's five stars at 55.5 (`da75dd2`).
+
+- `fastlane bump version:1.0.2`: iOS build 12, Android versionCode 3. Notes in `metadata/en-GB/release_notes.txt` and
+  `metadata/android/en-GB/changelogs/3.txt`.
+- iOS 1.0.1 (11) was still Waiting for Review. Its review submission was cancelled through the App Store Connect API
+  (spaceship `cancel_submission`), leaving 1.0.1 Developer Rejected and editable.
+- PASS `fastlane android beta status:completed`, `android release submit:false`, `android release`: 1.0.2 (3) promoted
+  to production with its notes.
+- PASS `fastlane ios release`: 1.0.1 renamed to 1.0.2, build 12 processed, selected and submitted. 1.0.2 is Waiting for
+  Review, release type After Approval.
