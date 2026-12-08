@@ -2,6 +2,7 @@ import { LEVELS, levelByNumber, type Level } from '../data/levels';
 import { starTimesFor } from '../game/courses';
 import { claimAwards, type Award } from './awards';
 import type { CupRun } from './cups';
+import type { FriendTime } from './friends';
 import { podiumFruit, type Difficulty } from './race';
 import { MAX_JUG, scoreSmoothie, type SmoothieResult } from './smoothie';
 
@@ -102,6 +103,8 @@ export interface Save {
   ghost?: boolean;
   /** How hard the last race was set: offered first next time. */
   race?: Difficulty;
+  /** Friends' times added from their codes, by level id. */
+  friends?: Record<string, FriendTime[]>;
 }
 
 export const SAVE_KEY = 'fruitrun.save.v1';
