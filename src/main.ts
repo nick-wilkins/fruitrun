@@ -13,6 +13,7 @@ import { rivalDrivers } from './game/rivals';
 import { Run } from './game/run';
 import { timeCourse, type Autopilot } from './game/sim';
 import { readGhost } from './game/ghost';
+import { friendTimes } from './core/friends';
 import { askedStore, ghostStore, keepLost, nearby, oldSave, onResume, saveStore, store } from './platform';
 import type { App, Screen } from './ui/app';
 import { MAX_JUG, SUPER_JUG } from './core/smoothie';
@@ -111,6 +112,7 @@ const app: App = {
     return playing(roster);
   },
   world: worldOf(playing(roster)?.save ?? nobody),
+  cardFor: null,
   persist() {
     if (!unread) storeRoster(roster);
   },
@@ -249,6 +251,7 @@ const app: App = {
       // With friends nothing is kept, so there is no goal to show.
       together || (app.save.levels[level.id]?.stars ?? 0) >= level.need || !LEVELS.some((l) => l.after.includes(level.n)),
       together ? { note: `You are the ${SEATS[party.slot()].called} marble!`, color: SEATS[party.slot()].color } : undefined,
+      race || cup || together ? undefined : friendTimes(app.save, level)[0],
     );
     ui.replaceChildren(hud.root);
     canvas.classList.remove('hidden');

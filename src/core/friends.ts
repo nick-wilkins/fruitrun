@@ -18,7 +18,9 @@ export interface FriendCode {
 
 export type CodeCheck =
   | { kind: 'bad' }
-  | { kind: 'old' | 'newer' | 'shut'; level: Level }
+  | { kind: 'old'; level: Level }
+  | { kind: 'newer'; level: Level }
+  | { kind: 'shut'; level: Level }
   | { kind: 'elsewhere'; level: Level; open: boolean }
   | ({ kind: 'ok' } & FriendCode);
 
@@ -29,6 +31,12 @@ const BY_LEVEL = new Map(LEVELS.map((level) => [level.n, level]));
 /** The most friends' times a track keeps. */
 const MOST = 12;
 
+const SPACE = 1n << 40n;
+// Multiplying by an odd number, and back by its inverse, stirs the bits so codes for neighbouring tracks and times
+// look nothing alike.
+const STIR = 0x9e3779b97bn;
+const UNSTIR = 0xcb04c33db3n;
+
 /** Ten bits that change with any change to the rest, so a mistyped character is caught. */
 const check = (payload: number) => Math.imul(payload ^ 0x5bd1e995, 0x27d4eb2d) >>> 22;
 
@@ -37,11 +45,11 @@ export function friendCode(level: Level, time: number, courses = COURSES): strin
   const hundredths = Math.min(0xffff, Math.floor(time * 100 + 1e-6));
   // 2 bits of version, 7 of track, 5 of layout and 16 of time: 30 bits, then 10 of check, 40 in all.
   const payload = ((VERSION * 128 + level.n) * 32 + (courses & 31)) * 65536 + hundredths;
-  let value = payload * 1024 + check(payload);
+  let value = (BigInt(payload * 1024 + check(payload)) * STIR) % SPACE;
   let code = '';
   for (let i = 0; i < 8; i++) {
-    code = LETTERS[value % 32] + code;
-    value = Math.floor(value / 32);
+    code = LETTERS[Number(value % 32n)] + code;
+    value /= 32n;
   }
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
@@ -50,12 +58,13 @@ export function friendCode(level: Level, time: number, courses = COURSES): strin
 function decode(candidate: string): FriendCode | null {
   const typed = candidate.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
   if (typed.length !== 8) return null;
-  let value = 0;
+  let stirred = 0n;
   for (const letter of typed) {
     const digit = LETTERS.indexOf(letter);
     if (digit === -1) return null;
-    value = value * 32 + digit;
+    stirred = stirred * 32n + BigInt(digit);
   }
+  const value = Number((stirred * UNSTIR) % SPACE);
   const payload = Math.floor(value / 1024);
   if (value % 1024 !== check(payload)) return null;
   const hundredths = payload % 65536;

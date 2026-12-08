@@ -27,6 +27,8 @@ export interface App {
   leave(id: string): void;
   /** Which world's map is on show: an index into WORLDS. */
   world: number;
+  /** A level whose card opens when the map is next shown. */
+  cardFor: string | null;
   persist(): void;
   show(screen: Screen): void;
   /** Start a level: as a race against the computer marbles if `race` says how hard, or with the friends in the party. */

@@ -2627,7 +2627,7 @@ input.name {
 
 .times .time-row {
   display: grid;
-  grid-template-columns: 1.6em 1fr auto;
+  grid-template-columns: 1.6em 1fr auto auto;
   align-items: center;
   gap: 0.8em;
   padding: 0.25em 0.8em;
@@ -2657,6 +2657,79 @@ input.name {
 
 .new-best.ranked {
   background: #7a3fc9;
+}
+
+/* ---------- friends' times ---------- */
+
+.friend-target {
+  padding: 0.05em 0.9em;
+  font-size: 0.8em;
+  color: #fff;
+  background: rgba(46, 140, 60, 0.8);
+  border-radius: 99em;
+  font-variant-numeric: tabular-nums;
+}
+
+.times .time-list {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.times .time-row.friend {
+  background: #dff5d6;
+  border-radius: 0.6em;
+}
+
+.times .time-row.friend em {
+  color: #2e7d32;
+  opacity: 1;
+  font-weight: bold;
+}
+
+.times .time-row .remove {
+  width: 1.5em;
+  height: 1.5em;
+  font-size: 0.7em;
+}
+
+.times .row .btn {
+  margin-top: 0.7em;
+}
+
+.share-code .code {
+  margin: 0.3em 0;
+  font-size: 2.4em;
+  letter-spacing: 0.08em;
+  color: #2e7d32;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.share-note {
+  padding: 0.5em 0.8em;
+  background: #fff;
+  border-radius: 0.6em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.add-code .code-box {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.add-code .friend-note:empty {
+  display: none;
+}
+
+.add-code .friend-note {
+  margin: 0 0 0.5em;
+  color: #c0392b;
+}
+
+.add-code .actions {
+  display: contents;
 }
 
 .best-time.ghost.off {

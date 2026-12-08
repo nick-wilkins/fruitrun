@@ -57,7 +57,7 @@ function orderTable(order: Finisher[]): HTMLElement {
   );
 }
 
-export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] = [], cup?: string, passed = false, friends?: { note: string; color: string }): Hud {
+export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] = [], cup?: string, passed = false, friends?: { note: string; color: string }, target?: { name: string; time: number }): Hud {
   const fruit = ingredient(level.fruit);
   const root = el('div.hud');
 
@@ -126,7 +126,9 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
   };
   onTap(pauseButton, () => setPaused(true));
 
-  root.append(el('div.hud-top', {}, timer, place, prizes, goalNote, progress), speed, bag, count, hint, pauseButton, pauseMenu);
+  // On a run of your own, the quickest friend's time is the one to beat.
+  const beat = target ? el('div.friend-target', {}, `Beat ${target.name}: ${formatTime(target.time, true)}`) : null;
+  root.append(el('div.hud-top', {}, timer, beat, place, prizes, goalNote, progress), speed, bag, count, hint, pauseButton, pauseMenu);
 
   let lastStars = 5;
   let lastCount = '';
@@ -232,6 +234,13 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
           el('div.extra', { title: item.name, style: `animation-delay:${1.8 + i * 0.07}s` }, el('img', { src: asset(item.img), alt: item.name }), n > 1 ? el('b', {}, `×${n}`) : null),
         );
       });
+      // How the run compares with the quickest friend, in the hundredths the times are shown in.
+      let versus: HTMLElement | null = null;
+      if (target) {
+        const gap = Math.floor(result.time * 100 + 1e-6) - Math.round(target.time * 100);
+        const by = `${(Math.abs(gap) / 100).toFixed(2)}s`;
+        versus = el(`div.feat${gap < 0 ? '.gold' : ''}`, {}, gap < 0 ? `🏁 You beat ${target.name} by ${by}!` : gap === 0 ? `🏁 Level with ${target.name}!` : `🏁 ${target.name} is still ${by} ahead`);
+      }
       // Whether this is enough to move on.
       const best = Math.max(result.stars, 0);
       const goal = result.opened.length
@@ -266,6 +275,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
               'div.results-more',
               {},
               goal,
+              versus,
               feats,
               counts.size ? el('div.kicker.small', {}, 'Extras you picked up') : null,
               counts.size ? extras : null,

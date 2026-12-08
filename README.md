@@ -46,6 +46,6 @@ Landscape only. Steer by holding and sliding a finger or the mouse, or with the 
 
 World 1 levels are a list of piece names in `RECIPES` in `src/game/courses.ts`; levels in worlds 2 and 3 get a recipe written for them automatically. Reorder, swap or add pieces and the generator fits them together; `npm test` proves the result does not hit itself and can be finished. Star times set themselves from a hands-free test run. New piece types go in `src/game/pieces.ts`.
 
-If you change layouts, bump `COURSES` in `src/core/progress.ts` so best times set on the old ones stop counting.
+If you change layouts, bump `COURSES` in `src/core/progress.ts` so best times set on the old ones stop counting. Friend codes carry the layout too (`src/core/friends.ts`), so a friend's time from an old layout is turned away; they also carry the level's `n`, so levels must keep their numbers.
 
 In dev, the browser console has `__fr.play(7)` to jump into a level and `__fr.sim('smart', 'level-7')` for a good-line finish time.

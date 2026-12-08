@@ -1,6 +1,7 @@
 import { sfx } from '../audio';
 import { ingredient } from '../data/ingredients';
 import { CUPS, cupOpen } from '../core/cups';
+import { friendTimes } from '../core/friends';
 import { isUnlocked, legendaryOpen, sameCourse, superBlenderOpen } from '../core/progress';
 import { canRace, DIFFICULTIES, racesUnlocked } from '../core/race';
 import { LEVELS, levelByNumber, WORLDS, type Level } from '../data/levels';
@@ -8,6 +9,7 @@ import { newOn, starTimesFor } from '../game/courses';
 import { rivalDrivers } from '../game/rivals';
 import type { App } from './app';
 import { asset, countOf, el, formatTime, onTap, raceMedals, stars } from './dom';
+import { addCodeCard, leaderboard } from './friends';
 import { pipSvg } from './pip';
 import { setBackdrop } from './screen';
 
@@ -112,28 +114,22 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
     };
     starts.append(race);
   }
-  // The best time opens the list of the five best, with the day each was set.
+  // The best time opens the leaderboard: the five best and friends' times.
   const times = sameCourse(level, record?.courses) ? (record.times ?? [{ time: record.time, on: '' }]) : [];
-  const best = times.length ? el('button.best-time', { ariaLabel: 'Best times' }, `Best ${formatTime(times[0].time, true)}`, el('i', {}, '▾')) : null;
+  const friends = friendTimes(app.save, level);
+  const best = times.length || friends.length ? el('button.best-time', { ariaLabel: 'Leaderboard' }, times.length ? `Best ${formatTime(times[0].time, true)}` : '🏁 Times', el('i', {}, '▾')) : null;
   if (best) {
     onTap(best, () => {
       sfx.tap();
-      const day = (on: string) => (on ? new Date(`${on}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
-      const list = el(
-        'div.modal',
-        { onclick: () => list.remove() },
-        el(
-          'div.card.small.times',
-          {},
-          el('h2', {}, 'Best times'),
-          el('div.kicker', {}, `${level.name}${app.player ? ` · ${app.player.name}` : ''}`),
-          ...times.map((t, i) => el(`div.time-row${i === 0 ? '.top' : ''}`, {}, el('b', {}, `${i + 1}`), el('span', {}, formatTime(t.time, true)), el('em', {}, day(t.on)))),
-          el('button.btn.purple', {}, 'Close'),
-        ),
-      );
-      card.append(list);
+      card.append(leaderboard(app, level));
     });
   }
+  // Once there is a time here the leaderboard holds this; before, the card does.
+  const addFriend = el('button.best-time.add-friend', { ariaLabel: "Add a friend's time" }, "➕ Add a friend's time");
+  onTap(addFriend, () => {
+    sfx.tap();
+    card.append(addCodeCard(app, level));
+  });
   // Chasing your own best run is on unless switched off here.
   const ghost = times.length ? el('button.best-time.ghost', { ariaLabel: 'Ghost of your best run' }) : null;
   if (ghost) {
@@ -174,6 +170,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
       el('div.kicker', {}, `${WORLDS[level.world].name} · Level ${level.label}`),
       el('h2', {}, level.name),
       record ? el('div.best', {}, stars(record.stars), best, ghost) : el('p', {}, `Roll fast to win up to ${countOf(5, fruit.name)}!`),
+      record ? null : el('div.best', {}, best, addFriend),
       record && (racesUnlocked() || record.races) ? raceMedals(record.races, DIFFICULTIES.filter(({ id }) => id !== 'legendary' || legendaryOpen(record))) : null,
       fresh.length ? el('p.new-here', {}, el('b', {}, 'New here: '), fresh.join(', ')) : null,
       leadsOn ? el('p.need', {}, `Get ${level.need} stars here to open the next level`, stars(level.need, level.need)) : null,
@@ -306,6 +303,11 @@ export function mapScreen(app: App): HTMLElement {
     });
     return button;
   };
+  const friendsButton = el('button.btn.blue.small', {}, 'Friends');
+  onTap(friendsButton, () => {
+    sfx.tap();
+    stage.append(addCodeCard(app));
+  });
   const items = Object.values(save.inventory).reduce((sum, n) => sum + n, 0);
   const totalStars = Object.values(save.levels).reduce((sum, r) => sum + r.stars, 0);
   const bar = el(
@@ -318,9 +320,16 @@ export function mapScreen(app: App): HTMLElement {
     go(racesUnlocked() ? 'Cups' : '🔒 Cups', 'purple', 'cups'),
     go('Together', 'blue', 'party'),
     go('Book', 'orange', 'book'),
+    friendsButton,
   );
   art.append(blender);
   stage.append(el('div.corner', {}, home, el('div.chip.world-name', {}, world.name)), bar);
+  const asked = LEVELS.find((level) => level.id === app.cardFor && level.world === app.world);
+  app.cardFor = null;
+  if (asked) {
+    const card = levelCard(app, asked, () => card.remove());
+    stage.append(card);
+  }
   // Open on the level the player is at, as near the middle of the screen as the map allows.
   if (pan) {
     const at = LEVELS.find((level) => level.id === here && level.world === app.world) ?? LEVELS.find((level) => level.world === app.world);
