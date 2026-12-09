@@ -133,3 +133,14 @@ The results card fits a phone (`2329afd`) and Plum Path's five stars at 55.5 (`d
   to production with its notes.
 - PASS `fastlane ios release`: 1.0.1 renamed to 1.0.2, build 12 processed, selected and submitted. 1.0.2 is Waiting for
   Review, release type After Approval.
+
+## 1.0.3 (2026-12-09)
+
+Friend times and leaderboards, runs kept at the line, hundredths (`docs/superpowers/2026-12-08-friend-times.md`).
+
+- `fastlane bump version:1.0.3`: iOS build 13, Android versionCode 4. Notes approved by Nick, in
+  `metadata/en-GB/release_notes.txt` and `metadata/android/en-GB/changelogs/4.txt`.
+- iOS 1.0.2 was already Ready for Sale, so nothing needed cancelling.
+- PASS `fastlane android beta status:completed` and `fastlane android release`: 1.0.3 (4) promoted to production,
+  completed; the production track now holds only 1.0.3.
+- PASS `fastlane ios release`: build 13 processed, selected and submitted for review, released automatically on approval.

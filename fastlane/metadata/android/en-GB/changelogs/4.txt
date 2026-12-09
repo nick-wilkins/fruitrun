@@ -1,0 +1,3 @@
+Race your friends! Share a code for your best time, and add your friends' codes to see their times on each track's new leaderboard. While you roll, the time to beat is shown under the clock.
+
+Your time and stars are now saved the moment you cross the line, so Retry never loses a run. Times now show to the hundredth of a second.
