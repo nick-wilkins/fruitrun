@@ -117,3 +117,18 @@ Commits `8ae8331` (hundredths, keep on finish), `09c8cb1` (codes), `21397db` (sc
 - PASS `npm test` 1039, `npx tsc --noEmit`. Runtime, same browser setup: switching sound on after level 2's finish
   survived Keep and blend, which added the bananas and left apples alone; removing Sam and closing reopened the
   track card with Sam gone.
+
+## Nick's review, 2026-12-09
+
+- Button words sat low (Arial Rounded in Chrome, and the same risk in any rounded font). Words on `.btn` and
+  `.best-time` buttons now go in a `.label` span trimmed to the letters (`text-box: trim-both cap alphabetic`, which
+  Chrome ignores on a button itself), with the trimmed space given back as margin so buttons keep their size.
+  Measured: equal space above and below the letters on the top bar, Play, and the Best and Ghost pills.
+  Browsers without `text-box` (iOS before 18.2) are unchanged. `setLabel` keeps it when a button's words change.
+- Best and Ghost pills are one height; star targets sit next to their stars; the leaderboard has room under its
+  heading.
+- The grown-up gate is remembered for ten minutes after it is answered, for every gate. Kept on Send: it opens the
+  share sheet, which leaves the app (Apple's Kids rules).
+- A code for a track not reached offers "Add for later", which keeps it for that track; "Take me there" replaces
+  Add instead of sitting beside it; editing either box brings Add back. Placeholders were already there.
+- PASS: Add for later kept Mia on Lime Stall with a toast; a second Send within ten minutes skipped the sum.

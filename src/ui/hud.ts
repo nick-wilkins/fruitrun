@@ -4,7 +4,7 @@ import type { Finisher, Rival } from '../core/race';
 import { ingredient } from '../data/ingredients';
 import type { Level } from '../data/levels';
 import type { HudState } from '../game/run';
-import { asset, countOf, el, formatTime, onTap, stars } from './dom';
+import { asset, countOf, el, formatTime, onTap, setLabel, stars } from './dom';
 import { pipSvg } from './pip';
 
 export interface HudHandlers {
@@ -92,7 +92,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
 
   const soundButton = el('button.btn.blue', {}, handlers.muted() ? '🔇 Sound off' : '🔊 Sound on');
   soundButton.onclick = () => {
-    soundButton.textContent = handlers.toggleSound() ? '🔇 Sound off' : '🔊 Sound on';
+    setLabel(soundButton, handlers.toggleSound() ? '🔇 Sound off' : '🔊 Sound on');
   };
 
   const pauseMenu = el(

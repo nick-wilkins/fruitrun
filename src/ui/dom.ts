@@ -13,8 +13,22 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   Object.assign(node, rest);
   if (style) node.setAttribute('style', style);
   if (data) for (const [key, value] of Object.entries(data)) node.dataset[key] = value;
-  for (const child of children) if (child) node.append(child);
+  // A button's words go in a span that can be trimmed to the letters, so they sit in the middle of the pill.
+  const label = tag === 'button' && (classes.includes('btn') || classes.includes('best-time'));
+  for (const child of children) if (child) node.append(label && typeof child === 'string' ? labelled(child) : child);
   return node;
+}
+
+const labelled = (text: string) => {
+  const span = document.createElement('span');
+  span.className = 'label';
+  span.textContent = text;
+  return span;
+};
+
+/** Change a button's words, keeping them centred. */
+export function setLabel(button: HTMLElement, text: string): void {
+  button.replaceChildren(labelled(text));
 }
 
 export const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`;

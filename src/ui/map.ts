@@ -8,7 +8,7 @@ import { LEVELS, levelByNumber, WORLDS, type Level } from '../data/levels';
 import { newOn, starTimesFor } from '../game/courses';
 import { rivalDrivers } from '../game/rivals';
 import type { App } from './app';
-import { asset, countOf, el, formatTime, onTap, raceMedals, stars } from './dom';
+import { asset, countOf, el, formatTime, onTap, raceMedals, setLabel, stars } from './dom';
 import { addCodeCard, leaderboard } from './friends';
 import { pipSvg } from './pip';
 import { setBackdrop } from './screen';
@@ -135,7 +135,7 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
   if (ghost) {
     const show = () => {
       const on = app.save.ghost !== false;
-      ghost.textContent = on ? '👻 Ghost on' : '👻 Ghost off';
+      setLabel(ghost, on ? '👻 Ghost on' : '👻 Ghost off');
       ghost.classList.toggle('off', !on);
     };
     show();

@@ -157,6 +157,16 @@ body::before {
   white-space: nowrap;
 }
 
+/* A button's words, trimmed to the letters themselves: a rounded font's line box sits them low in the pill. */
+@supports (text-box: trim-both cap alphabetic) {
+  .label {
+    display: inline-block;
+    text-box: trim-both cap alphabetic;
+    /* What the trim takes off, given back evenly, so buttons keep their size. */
+    margin-block: 0.21em;
+  }
+}
+
 .btn:active {
   transform: translateY(0.12em) scale(0.97);
 }
@@ -719,8 +729,9 @@ body::before {
 
 .targets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25em 1.2em;
+  grid-template-columns: auto auto;
+  justify-content: space-evenly;
+  gap: 0.25em 2em;
   margin: 0.5em 0 1em;
   padding: 0.6em 0.9em;
   font-size: 0.8em;
@@ -731,7 +742,6 @@ body::before {
 .target {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5em;
 }
 
@@ -2611,7 +2621,9 @@ input.name {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
-  padding: 0.1em 0.7em;
+  box-sizing: border-box;
+  height: 2.1em;
+  padding: 0 0.7em;
   font: inherit;
   color: inherit;
   background: #fff3d1;
@@ -2668,6 +2680,10 @@ input.name {
   background: rgba(46, 140, 60, 0.8);
   border-radius: 99em;
   font-variant-numeric: tabular-nums;
+}
+
+.times .kicker {
+  margin-bottom: 0.6em;
 }
 
 .times .time-list {

@@ -1,9 +1,9 @@
 import { sfx } from '../audio';
-import { addFriendTime, checkFriendCode, friendCode, friendTimes, removeFriendTime } from '../core/friends';
+import { addFriendTime, checkFriendCode, friendCode, friendTimes, readFriendCode, removeFriendTime } from '../core/friends';
 import { sameCourse } from '../core/progress';
 import { WORLDS, type Level } from '../data/levels';
 import type { App } from './app';
-import { el, formatTime, onTap } from './dom';
+import { el, formatTime, onTap, setLabel } from './dom';
 import { grownUpGate } from './gate';
 
 /** Open a level's card on its map: where a friend's time is seen once it has been added. */
@@ -74,7 +74,7 @@ export function shareCard(level: Level, time: number): HTMLElement {
         if (canShare) await navigator.share({ text: message });
         else {
           await navigator.clipboard.writeText(message);
-          send.textContent = '✓ Copied: paste it in a message';
+          setLabel(send, '✓ Copied: paste it in a message');
         }
       } catch {
         // Closing the share sheet without sharing lands here, and needs nothing.
@@ -104,10 +104,11 @@ export function addCodeCard(app: App, here?: Level): HTMLElement {
   const nameBox = el('input.name', { type: 'text', maxLength: 12, placeholder: "Friend's name", autocapitalize: 'words', autocomplete: 'off', spellcheck: false, ariaLabel: "Friend's name" });
   const note = el('p.friend-note');
   const actions = el('div.actions');
-  const tell = (text: string, ...buttons: HTMLElement[]) => {
+  // In place of Add, when the code cannot be added as it is: Take me there, or Add for later.
+  const tell = (text: string, instead?: HTMLElement) => {
     sfx.nope();
     note.textContent = text;
-    actions.replaceChildren(...buttons, addButton);
+    actions.replaceChildren(instead ?? addButton);
   };
   const place = (level: Level) => `${level.name} in ${WORLDS[level.world].name}`;
   const addButton = el('button.btn.green', {}, 'Add');
@@ -123,10 +124,22 @@ export function addCodeCard(app: App, here?: Level): HTMLElement {
     if (check.kind === 'bad') return tell("That code doesn't look right. Check it and try again.");
     if (check.kind === 'newer') return tell(`That time is from a newer Smoothie Scramble. Update the game to add it.`);
     if (check.kind === 'old') return tell(`That time was set on an older version of ${check.level.name}, so it can't be added.`);
-    if (check.kind === 'shut') return tell(`That's for ${place(check.level)}. You haven't got there yet!`);
     if (!nameBox.value.trim()) return tell('Who is it from? Type their name.');
+    if (check.kind === 'shut' || (check.kind === 'elsewhere' && !check.open)) {
+      const later = el('button.btn.green', {}, 'Add for later');
+      onTap(later, () => {
+        const found = readFriendCode(codeBox.value);
+        if (!found || found.level.id !== check.level.id || !nameBox.value.trim()) return addButton.click();
+        const added = addFriendTime(app.save, found.level, nameBox.value, found.time, found.courses);
+        if (!added) return tell(`Your leaderboard for ${found.level.name} is full of quicker friends!`);
+        app.persist();
+        sfx.tap();
+        app.toast(`Saved ${added.name}'s time for ${found.level.name}. It'll be there when you get there!`);
+        card.remove();
+      });
+      return tell(`That's for ${place(check.level)}${check.kind === 'elsewhere' ? ', not this track' : ''}. You haven't got there yet, but you can keep it for later.`, later);
+    }
     if (check.kind === 'elsewhere') {
-      if (!check.open) return tell(`That's for ${place(check.level)}, not this track. You haven't got there yet!`);
       const go = el('button.btn.blue', {}, 'Take me there ▶');
       // Read the box again: it may have been changed since this was offered.
       onTap(go, () => {
@@ -140,6 +153,8 @@ export function addCodeCard(app: App, here?: Level): HTMLElement {
     keep(check.level, check.time, check.courses);
   });
   actions.append(addButton);
+  // A changed code or name is checked afresh with Add.
+  for (const box of [codeBox, nameBox]) box.addEventListener('input', () => actions.replaceChildren(addButton));
   const card = el(
     'div.modal',
     { onclick: (e: MouseEvent) => e.target === e.currentTarget && card.remove() },

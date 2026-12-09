@@ -4,11 +4,19 @@ import { el } from './dom';
 
 /**
  * A dialog only a grown-up gets through: a sum past the times tables a young child knows, answered on a number
- * pad. Once it is answered the dialog holds whatever `inside` builds. While the dialog carries the class `busy`
+ * pad, unless one was answered in the last ten minutes. Once it is answered the dialog holds whatever `inside` builds. While the dialog carries the class `busy`
  * a tap outside does not close it.
  */
+/** A grown-up who has just answered is not asked again for a while, so a few things can be done in one go. */
+const REMEMBERED = 10 * 60_000;
+let answeredAt = -Infinity;
+
 export function grownUpGate(inside: (dialog: HTMLElement) => HTMLElement): HTMLElement {
   const dialog = el('div.modal', { onclick: (e: MouseEvent) => e.target === e.currentTarget && !dialog.classList.contains('busy') && dialog.remove() });
+  if (performance.now() - answeredAt < REMEMBERED) {
+    dialog.append(inside(dialog));
+    return dialog;
+  }
   let sum = grownUpSum();
   let typed = '';
   const ask = el('p');
@@ -21,7 +29,10 @@ export function grownUpGate(inside: (dialog: HTMLElement) => HTMLElement): HTMLE
     sfx.tap();
     if (key === '⌫') typed = typed.slice(0, -1);
     else if (key !== 'OK') typed = (typed + key).slice(0, 3);
-    else if (Number(typed) === sum.answer) return dialog.replaceChildren(inside(dialog));
+    else if (Number(typed) === sum.answer) {
+      answeredAt = performance.now();
+      return dialog.replaceChildren(inside(dialog));
+    }
     else {
       sfx.nope();
       sum = grownUpSum();
