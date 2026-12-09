@@ -143,4 +143,5 @@ Friend times and leaderboards, runs kept at the line, hundredths (`docs/superpow
 - iOS 1.0.2 was already Ready for Sale, so nothing needed cancelling.
 - PASS `fastlane android beta status:completed` and `fastlane android release`: 1.0.3 (4) promoted to production,
   completed; the production track now holds only 1.0.3.
+- Play Console (Nick, 09:55): Android 1.0.2 never went live; 1.0.3 replaced it in review. Live on Android is 1.0.1 (2).
 - PASS `fastlane ios release`: build 13 processed, selected and submitted for review, released automatically on approval.
