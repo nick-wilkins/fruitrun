@@ -41,7 +41,20 @@ export function blenderScreen(app: App, capacity = MAX_JUG): HTMLElement {
   const glassItems = el('div.glass-items');
   const liquid = el('div.liquid');
   const glass = el('div.glass', {}, liquid, glassItems);
-  const power = el('button.power', { ariaLabel: 'Blend' });
+  const face = el('span.face');
+  face.style.backgroundImage = `url("${asset(STALL.art)}")`;
+  const power = el('button.power', { ariaLabel: 'Blend' }, face);
+  // It goes in under the finger whether or not there is anything to blend, and stays in long enough to be seen.
+  let pressedAt = 0;
+  power.addEventListener('pointerdown', () => {
+    pressedAt = performance.now();
+    power.classList.add('in');
+  });
+  for (const up of ['pointerup', 'pointercancel', 'pointerleave'])
+    power.addEventListener(up, () => {
+      const press = pressedAt;
+      window.setTimeout(() => press === pressedAt && power.classList.remove('in'), Math.max(0, 140 - (performance.now() - press)));
+    });
   const mixTitle = el('h3');
   const mix = el('div.mix');
   const mixHint = el('p.mix-hint');

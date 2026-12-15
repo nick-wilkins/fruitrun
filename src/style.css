@@ -715,7 +715,9 @@ body::before {
   animation: bob 1.4s ease-in-out infinite;
 }
 
-.level-card .close {
+.level-card .close,
+.unlock-card .close {
+  z-index: 1;
   right: -0.9em;
   top: -0.9em;
   font-size: 1em;
@@ -1297,11 +1299,33 @@ body::before {
   padding: 0;
   background: none;
   border: 0;
-  transition: transform 0.08s;
 }
 
-.power:active {
-  transform: scale(0.92);
+/* The button is painted into the picture. To go in when pressed, its face is cut from there and laid over itself,
+   with a dark well behind that only shows as the face shrinks. */
+.power::before,
+.power .face {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+}
+
+.power::before {
+  inset: 5%;
+  background: #1d0a2e;
+}
+
+.power .face {
+  background-size: 1826% 1370%;
+  background-position: 51.32% 67.34%;
+  transition: transform 0.08s, filter 0.08s;
+}
+
+.power.in .face,
+.blending .power .face {
+  transform: translateY(3%) scale(0.86);
+  filter: brightness(0.82);
 }
 
 .blending .power {

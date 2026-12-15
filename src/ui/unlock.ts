@@ -99,6 +99,7 @@ export function unlockScreen(app: App): HTMLElement {
     return el('div.card.small.wordy', {}, el('h2', {}, 'Unlock races and cups'), el('p', {}, 'Races, cups and playing together with friends nearby. One payment. No adverts and nothing else to buy.'), note, el('div.row', {}, back, restore, buy));
   };
 
+  const back = () => app.show(wanted === 'party' ? 'party' : 'map');
   const gate = () => stage.append(grownUpGate(counter));
 
   // What they get and what it costs are in front of the child and the grown-up alike; only the buying is behind the sum.
@@ -115,6 +116,7 @@ export function unlockScreen(app: App): HTMLElement {
     el(
       'div.card.unlock-card.pitch',
       {},
+      el('button.round.close', { onclick: () => (sfx.tap(), back()), ariaLabel: 'Close' }, '✕'),
       preview(wanted),
       el(
         'div.unlock-words',
@@ -128,8 +130,11 @@ export function unlockScreen(app: App): HTMLElement {
       el(
         'div.row',
         {},
-        button('Back', 'purple', () => app.show(wanted === 'party' ? 'party' : 'map')),
-        wanted === 'race' ? button('Try a free race ▶', 'orange', () => app.play(levelById('level-1'), 'easy')) : null,
+        button('Back', 'purple', back),
+        wanted === 'race' ? button('Try a free race ▶', 'orange', () => {
+          app.cardFor = null;
+          app.play(levelById('level-1'), 'easy');
+        }) : null,
         button('Ask a grown-up', 'green.big', gate),
       ),
     ),

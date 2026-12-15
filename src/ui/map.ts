@@ -51,6 +51,8 @@ function levelCard(app: App, level: Level, close: () => void): HTMLElement {
   const offer = () => {
     sfx.tap();
     app.wanted = 'race';
+    // Coming back from there opens this card again.
+    app.cardFor = level.id;
     app.show('unlock');
   };
   const owned = racesUnlocked();

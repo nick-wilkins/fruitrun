@@ -88,3 +88,11 @@ Second pass over the changes since, 2 findings, both fixed:
 - A tap that slid 10px counted as a swipe and was lost. It now takes the distance that turns a page, and there is no
   swiping with one page. PASS with touch input: taps sliding 12px and 14px add the ingredient.
 - Third pass: clean.
+
+## More from Nick, 2026-12-15
+
+- The "New here" pill is centred on the track card. PASS on all 11 tracks that have one.
+- The unlock screen has an X, and it and Back return to the track card when that is where it was opened from. PASS
+  from a card, from the map and from Together; trying the free race does not reopen the card later.
+- The blender's power button goes in when pressed, with or without anything in the jug, and stays in while blending.
+- PASS `npm test` 1041, before the blender change; PASS `npx tsc --noEmit` and `npm run build` after it.
