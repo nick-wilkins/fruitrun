@@ -145,3 +145,14 @@ Friend times and leaderboards, runs kept at the line, hundredths (`docs/superpow
   completed; the production track now holds only 1.0.3.
 - Play Console (Nick, 09:55): Android 1.0.2 never went live; 1.0.3 replaced it in review. Live on Android is 1.0.1 (2).
 - PASS `fastlane ios release`: build 13 processed, selected and submitted for review, released automatically on approval.
+
+## 1.0.4, 2026-12-15
+
+- `fastlane bump version:1.0.4`: iOS build 14, Android versionCode 5. Nick approved the notes and asked for both to go
+  live by themselves. Built from `f29e60f`.
+- App Review notes: the way to the purchase is now "Unlock racing" in the top bar, and sending a time is behind the gate.
+- PASS `fastlane android beta status:completed`, `android release submit:false`, `android release`: 1.0.4 (5) is on
+  production as completed.
+- PASS `fastlane ios release`: build 14 processed, selected and submitted. 1.0.4 is Waiting for Review, release type
+  After Approval. 1.0.3 was Ready for Sale, so nothing in review was replaced.
+- Not tried on a device before it was sent.
