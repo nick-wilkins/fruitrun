@@ -4,7 +4,7 @@ import type { Finisher, Rival } from '../core/race';
 import { ingredient } from '../data/ingredients';
 import type { Level } from '../data/levels';
 import type { HudState } from '../game/run';
-import { asset, countOf, el, formatTime, onTap, setLabel, stars } from './dom';
+import { asset, countOf, el, formatTime, onTap, padlock, setLabel, stars } from './dom';
 import { pipSvg } from './pip';
 
 export interface HudHandlers {
@@ -46,10 +46,6 @@ export interface Hud {
 export const ORDINAL = ['', '1st', '2nd', '3rd', '4th'];
 
 /** `rivals` are the marbles being raced, if this run is a race. */
-/** A padlock, its shackle swung open or clicked shut. */
-const padlock = (open: boolean) =>
-  `<svg viewBox="0 0 24 24"><path d="${open ? 'M8 11V7a4 4 0 0 1 7.6-1.7' : 'M8 11V7a4 4 0 0 1 8 0v4'}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/></svg>`;
-
 /** `passed` is true when this level already has the stars it needs to open what comes next: then there is no goal to show. */
 /** Everyone in a race, in order. A friend not yet home has no time to show. */
 function orderTable(order: Finisher[]): HTMLElement {

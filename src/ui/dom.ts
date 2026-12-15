@@ -81,3 +81,14 @@ export function countOf(n: number, name: string): string {
   if (word.endsWith('ch') || word.endsWith('o')) return `${n} ${word}es`;
   return `${n} ${word}s`;
 }
+
+/** A padlock, its shackle swung open or clicked shut. */
+export const padlock = (open: boolean) =>
+  `<svg viewBox="0 0 24 24"><path d="${open ? 'M8 11V7a4 4 0 0 1 7.6-1.7' : 'M8 11V7a4 4 0 0 1 8 0v4'}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/></svg>`;
+
+/** Keep the class `more` on a list while there is more of it below, for its last row to fade. Call what comes back when its contents change. */
+export function fadeMore(list: HTMLElement): () => void {
+  const check = () => list.classList.toggle('more', list.scrollHeight - list.clientHeight - list.scrollTop > 4);
+  list.addEventListener('scroll', check, { passive: true });
+  return () => requestAnimationFrame(check);
+}

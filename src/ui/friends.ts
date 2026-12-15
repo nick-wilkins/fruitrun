@@ -3,7 +3,7 @@ import { addFriendTime, checkFriendCode, friendCode, friendTimes, myTimes, readF
 import { ingredient } from '../data/ingredients';
 import { WORLDS, type Level } from '../data/levels';
 import type { App } from './app';
-import { asset, el, formatTime, onTap, setLabel } from './dom';
+import { asset, el, fadeMore, formatTime, onTap, setLabel } from './dom';
 import { grownUpGate } from './gate';
 import { pipSvg } from './pip';
 
@@ -72,9 +72,7 @@ function standing(mine: number | undefined, friend: { name: string; time: number
 export function friendsCard(app: App): HTMLElement {
   const worlds = WORLDS.map((world, i) => ({ name: world.name, i, tracks: timedTracks(app.save, i) })).filter(({ tracks }) => tracks.length);
   const list = el('div.track-list');
-  // The last row fades while there is more below it.
-  const fade = () => list.classList.toggle('more', list.scrollHeight - list.clientHeight - list.scrollTop > 4);
-  list.addEventListener('scroll', fade, { passive: true });
+  const fade = fadeMore(list);
   const row = (level: Level) => {
     const mine = myTimes(app.save, level)[0];
     const friend = friendTimes(app.save, level)[0];
@@ -102,7 +100,7 @@ export function friendsCard(app: App): HTMLElement {
     tabs.forEach((tab, i) => tab.classList.toggle('on', worlds[i] === world));
     list.replaceChildren(...world.tracks.map(row));
     list.scrollTop = 0;
-    requestAnimationFrame(fade);
+    fade();
   };
   const card = el(
     'div.modal',
