@@ -738,6 +738,11 @@ body::before {
   border-radius: 99em;
 }
 
+/* Over the margins every paragraph on a card is given. */
+.level-card .new-here {
+  margin-inline: auto;
+}
+
 .new-here b {
   color: #ffe066;
 }
