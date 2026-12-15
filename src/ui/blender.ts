@@ -79,6 +79,57 @@ export function blenderScreen(app: App, capacity = MAX_JUG): HTMLElement {
     render();
   };
 
+  /** Go a page on or back, the new one sliding in from that side. */
+  const turn = (by: number) => {
+    page += by;
+    sfx.tap();
+    render();
+    slots.animate([{ translate: `${by * 18}% 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  };
+
+  // A finger can swipe the pages along as well. The page follows it part of the way, and less where there is no more.
+  let swipe: { id: number; x: number; y: number; dragging: boolean } | null = null;
+  let swiped = false;
+  const canTurn = (by: number) => page + by >= 0 && page + by < Math.ceil(owned().length / PER_PAGE);
+  // Any less than this is a tap from a finger that slid a little.
+  const far = (across: number) => Math.abs(across) > slots.clientWidth * 0.15;
+  slots.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    swiped = false;
+    if (e.pointerType !== 'mouse' && !busy && (canTurn(1) || canTurn(-1))) swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+  });
+  slots.addEventListener('pointermove', (e) => {
+    if (swipe?.id !== e.pointerId) return;
+    const across = e.clientX - swipe.x;
+    if (!swipe.dragging) {
+      if (Math.abs(across) < 10 || Math.abs(across) < Math.abs(e.clientY - swipe.y)) return;
+      swipe.dragging = true;
+    }
+    swiped ||= far(across);
+    slots.style.translate = `${across * (canTurn(across < 0 ? 1 : -1) ? 0.5 : 0.15)}px 0`;
+  });
+  const letGo = (e: PointerEvent) => {
+    if (swipe?.id !== e.pointerId) return;
+    const across = swipe.dragging ? e.clientX - swipe.x : 0;
+    swipe = null;
+    const from = slots.style.translate;
+    slots.style.translate = '';
+    const by = across < 0 ? 1 : -1;
+    if (e.type === 'pointerup' && !busy && far(across) && canTurn(by)) turn(by);
+    else if (from) slots.animate([{ translate: from }, { translate: '0 0' }], { duration: 150, easing: 'ease-out' });
+  };
+  slots.addEventListener('pointerup', letGo);
+  slots.addEventListener('pointercancel', letGo);
+  // The end of a swipe is not a tap on the ingredient under it.
+  slots.addEventListener(
+    'click',
+    (e) => {
+      if (swiped) e.stopPropagation();
+      swiped = false;
+    },
+    true,
+  );
+
   function render(): void {
     const items = owned();
     const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
@@ -105,16 +156,8 @@ export function blenderScreen(app: App, capacity = MAX_JUG): HTMLElement {
     if (pages > 1) {
       const previous = el('button.page', { disabled: page === 0 }, '◀');
       const next = el('button.page', { disabled: page === pages - 1 }, '▶');
-      onTap(previous, () => {
-        page--;
-        sfx.tap();
-        render();
-      });
-      onTap(next, () => {
-        page++;
-        sfx.tap();
-        render();
-      });
+      onTap(previous, () => turn(-1));
+      onTap(next, () => turn(1));
       pager.append(previous, el('span', {}, `${page + 1} / ${pages}`), next);
     }
 

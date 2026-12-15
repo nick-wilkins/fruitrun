@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addFriendTime, checkFriendCode, friendCode, friendTimes, readFriendCode, removeFriendTime } from '../src/core/friends';
+import { addFriendTime, checkFriendCode, friendCode, friendTimes, myTimes, readFriendCode, removeFriendTime, timedTracks } from '../src/core/friends';
 import { COURSES, completeLevel, newSave } from '../src/core/progress';
 import { LEVELS, levelByNumber } from '../src/data/levels';
 import { starTimesFor } from '../src/game/courses';
@@ -95,5 +95,30 @@ describe('friend times', () => {
     const save = newSave();
     addFriendTime(save, first, 'Sam', 50, 0);
     expect(friendTimes(save, first)).toEqual([]);
+  });
+});
+
+describe('the tracks on the Friends list', () => {
+  it('gives your times quickest first, and none from an older layout', () => {
+    const save = newSave();
+    expect(myTimes(save, first)).toEqual([]);
+    completeLevel(save, first, 60, []);
+    completeLevel(save, first, 50, []);
+    expect(myTimes(save, first).map((t) => t.time)).toEqual([50, 60]);
+    save.levels[first.id].courses = 0;
+    expect(myTimes(save, first)).toEqual([]);
+  });
+
+  it('lists a world\'s tracks with a time on them: friends\' first, then the last played, leaving out any not reached', () => {
+    const save = newSave();
+    expect(timedTracks(save, 0)).toEqual([]);
+    const second = levelByNumber(2);
+    completeLevel(save, second, starTimesFor(second)[0], []);
+    completeLevel(save, first, starTimesFor(first)[0], []);
+    addFriendTime(save, levelByNumber(3), 'Sam', 50, COURSES);
+    addFriendTime(save, LEVELS[LEVELS.length - 1], 'Mia', 50, COURSES);
+    expect(timedTracks(save, 0).map((l) => l.n)).toEqual([3, 1, 2]);
+    expect(timedTracks(save, 1)).toEqual([]);
+    expect(timedTracks(save, 2)).toEqual([]);
   });
 });

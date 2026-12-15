@@ -105,6 +105,8 @@ export interface Save {
   race?: Difficulty;
   /** Friends' times added from their codes, by level id. */
   friends?: Record<string, FriendTime[]>;
+  /** True once the challenge ticket has come up, which it does by itself only once. */
+  ticket?: boolean;
 }
 
 export const SAVE_KEY = 'fruitrun.save.v1';

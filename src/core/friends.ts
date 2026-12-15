@@ -124,3 +124,17 @@ export function removeFriendTime(save: Save, level: Level, name: string): void {
 export function friendTimes(save: Save, level: Level): FriendTime[] {
   return kept(save, level).filter((friend) => sameCourse(level, friend.courses) && friend.time > 0);
 }
+
+/** The player's best times on a track as it is laid now, quickest first. */
+export function myTimes(save: Save, level: Level): { time: number; on: string }[] {
+  const record = save.levels[level.id];
+  return record && sameCourse(level, record.courses) ? (record.times ?? [{ time: record.time, on: '' }]) : [];
+}
+
+/** A world's open tracks with a time on them: those with a friend's time, then the last one played, then from the furthest on. */
+export function timedTracks(save: Save, world: number): Level[] {
+  const raced = (level: Level) => Number(friendTimes(save, level).length > 0);
+  return LEVELS.filter((level) => level.world === world && isUnlocked(save, level) && (myTimes(save, level).length || raced(level))).sort(
+    (a, b) => raced(b) - raced(a) || Number(b.id === save.last) - Number(a.id === save.last) || b.n - a.n,
+  );
+}

@@ -13,7 +13,7 @@ import { rivalDrivers } from './game/rivals';
 import { Run } from './game/run';
 import { timeCourse, type Autopilot } from './game/sim';
 import { readGhost } from './game/ghost';
-import { friendTimes } from './core/friends';
+import { friendTimes, myTimes } from './core/friends';
 import { askedStore, ghostStore, keepLost, nearby, oldSave, onResume, saveStore, store } from './platform';
 import type { App, Screen } from './ui/app';
 import { MAX_JUG, SUPER_JUG } from './core/smoothie';
@@ -21,6 +21,7 @@ import { blenderScreen } from './ui/blender';
 import { bookScreen } from './ui/book';
 import { cupsScreen, cupTableScreen } from './ui/cups';
 import { el } from './ui/dom';
+import { shareCard } from './ui/friends';
 import { createHud } from './ui/hud';
 import { mapScreen } from './ui/map';
 import { menuScreen } from './ui/menu';
@@ -211,6 +212,12 @@ const app: App = {
     }) : [];
     const partyCup = together && party.cup ? cupById(party.cup.id) : undefined;
     if (together && partyCup && party.cup) cup = `${partyCup.name}, race ${party.cup.race + 1} of ${party.cup.of}`;
+    // The rest of a run is kept at the line; this adds the fruit it won.
+    const keepFruit = () => {
+      if (!draft) return;
+      app.save = { ...app.save, inventory: draft.inventory };
+      app.persist();
+    };
     const hud = createHud(
       level,
       {
@@ -224,13 +231,22 @@ const app: App = {
           app.show(together ? 'party' : cup ? 'cups' : 'map');
         },
         blend: () => {
-          // The rest of the run was kept at the line: blending adds the fruit it won.
-          if (draft) {
-            app.save = { ...app.save, inventory: draft.inventory };
-            app.persist();
-          }
+          keepFruit();
           app.show('blender');
         },
+        challenge: race || cup || together ? undefined : (turn) => {
+          if (!app.save.ticket) {
+            app.save.ticket = true;
+            app.persist();
+          }
+          return shareCard(level, myTimes(app.save, level)[0].time, turn);
+        },
+        ticketDue: () => !app.save.ticket,
+        unlock: race && !cup && !together && !racesUnlocked() ? () => {
+          keepFruit();
+          app.wanted = 'race';
+          app.show('unlock');
+        } : undefined,
         next: () => {
           if (!draft || !order) return;
           app.save = { ...app.save, inventory: draft.inventory };

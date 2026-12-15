@@ -17,6 +17,12 @@ export interface HudHandlers {
   muted(): boolean;
   /** Flip sound on or off and return whether it is now muted. */
   toggleSound(): boolean;
+  /** On a run whose time can be shared: the ticket for the best time here, turning over from the time to the code if `turn`. */
+  challenge?(turn: boolean): HTMLElement;
+  /** Whether the ticket has yet to come up by itself for this player. */
+  ticketDue?(): boolean;
+  /** After a race run without the unlock: keep the result and go to what the unlock is. */
+  unlock?(): void;
   /** What the way out of a run of your own is called, where it is not the map. */
   quitLabel?: string;
 }
@@ -260,6 +266,23 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
       // Only if the card is still up: the player may already have moved on.
       if (result.awards.length) setTimeout(() => feats.isConnected && sfx.reveal(4), 1500);
 
+      const challenge = (turn: boolean) => {
+        if (handlers.challenge) root.append(handlers.challenge(turn));
+      };
+      const share = handlers.challenge ? el(`button.btn.blue${result.newBest ? '.wiggle' : ''}`, {}, '📤 Challenge') : null;
+      if (share)
+        onTap(share, () => {
+          sfx.tap();
+          challenge(false);
+        });
+      // The end of a race that was free to try is when more of them are wanted most.
+      const more = handlers.unlock ? el('button.btn.gold.more-races', {}, `${podium && result.place ? `You came ${ORDINAL[result.place]}! ` : ''}Race on every level ▶`) : null;
+      if (more)
+        onTap(more, () => {
+          sfx.tap();
+          handlers.unlock?.();
+        });
+
       const card = resultCard(
           order ? 'raced' : '',
           el('img.banner', { src: asset('assets/ui/level-complete.png'), alt: 'Level complete!' }),
@@ -274,6 +297,7 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
             el(
               'div.results-more',
               {},
+              more,
               goal,
               versus,
               feats,
@@ -288,11 +312,14 @@ export function createHud(level: Level, handlers: HudHandlers, rivals: Rival[] =
                 'div.row',
                 {},
                 el('button.btn.orange', { onclick: () => handlers.restart() }, '↻ Retry'),
+                share,
                 el('button.btn.green.big', { onclick: () => handlers.blend() }, 'Keep and blend ▶'),
               ),
           cup ? null : el('p.retry-note', {}, 'Your time and stars are saved. The fruit is only kept if you blend.'),
       );
       root.append(card);
+      // Once the stars and awards have landed, unless the player has already moved on or shared it themselves.
+      if (result.newBest) setTimeout(() => card.isConnected && handlers.ticketDue?.() && challenge(true), 2600);
       const icons = starRow.querySelectorAll('img');
       for (let i = 0; i < result.stars; i++) {
         setTimeout(() => {
